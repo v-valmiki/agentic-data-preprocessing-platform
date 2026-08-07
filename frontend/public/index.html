@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#131313" />
+    <meta name="description" content="Numa - AI-powered data preprocessing" />
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configure Tailwind with Numa brand colors -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'numa-black': '#131313',
+              'numa-dark': '#212121',
+              'numa-gray': '#3C3C3C',
+              'numa-white': '#FFFFFF',
+              'numa-blue': '#3B82F6',
+              'numa-blue-dark': '#2563EB',
+            }
+          }
+        }
+      }
+    </script>
+    
+    <title>Numa - AI Data Preprocessing</title>
+  </head>
+  <body class="bg-numa-black">
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

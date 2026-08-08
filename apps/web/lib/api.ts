@@ -84,3 +84,24 @@ export async function uploadDataset(file: File): Promise<Dataset> {
   });
   return completed.dataset;
 }
+
+export type ClarificationQuestion = {
+  id: string;
+  question: string;
+  options: string[];
+};
+
+export type PlanProposal = {
+  kind: "plan" | "clarification";
+  summary: string | null;
+  plan: Record<string, unknown> | null;
+  questions: ClarificationQuestion[];
+};
+
+export async function proposePlan(datasetId: string, instruction: string): Promise<PlanProposal> {
+  return request<PlanProposal>(`/datasets/${datasetId}/plans/propose`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instruction }),
+  });
+}

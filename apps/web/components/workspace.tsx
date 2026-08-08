@@ -4,7 +4,7 @@ import { FileUp, LogOut, Play, Send, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { getSession, logout, uploadDataset, type AuthenticatedUser, type Dataset } from "@/lib/api";
+import { getSession, logout, proposePlan, uploadDataset, type AuthenticatedUser, type Dataset, type PlanProposal } from "@/lib/api";
 
 export function Workspace() {
   const router = useRouter();
@@ -15,6 +15,9 @@ export function Workspace() {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<PlanProposal | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -56,6 +59,21 @@ export function Workspace() {
       setUploading(false);
     }
   }
+
+  async function handleCreatePlan() {
+    if (!dataset || !instruction.trim()) return;
+    setPlanning(true);
+    setPlanError(null);
+    setProposal(null);
+    try {
+      setProposal(await proposePlan(dataset.id, instruction.trim()));
+    } catch {
+      setPlanError("The model could not create a safe plan. Refine the request and try again.");
+    } finally {
+      setPlanning(false);
+    }
+  }
+
   if (loading) {
     return <main className="loading-state">Preparing workspace</main>;
   }
@@ -115,9 +133,9 @@ export function Workspace() {
           />
           <div className="composer-footer">
             <span>{instruction.length}/2000</span>
-            <button className="primary-button" type="button" disabled={!dataset || !instruction.trim()}>
+            <button className="primary-button" type="button" onClick={handleCreatePlan} disabled={!dataset || !instruction.trim() || planning}>
               <Send size={17} aria-hidden="true" />
-              <span>Create plan</span>
+              <span>{planning ? "Creating plan" : "Create plan"}</span>
             </button>
           </div>
         </section>
@@ -125,12 +143,27 @@ export function Workspace() {
         <aside className="run-pane">
           <div className="pane-heading">
             <p className="eyebrow">Run</p>
-            <h2>Waiting for a plan</h2>
+            <h2>{proposal?.kind === "clarification" ? "Clarification needed" : proposal ? "Plan ready" : "Waiting for a plan"}</h2>
           </div>
-          <div className="empty-run">
-            <Sparkles size={24} aria-hidden="true" />
-            <p>Plans are reviewed before any full-data transformation runs.</p>
-          </div>
+          {proposal?.kind === "clarification" ? (
+            <div className="empty-run">
+              <Sparkles size={24} aria-hidden="true" />
+              {proposal.questions.map((question) => <p key={question.id}>{question.question}</p>)}
+            </div>
+          ) : null}
+          {proposal?.kind === "plan" ? (
+            <div className="empty-run">
+              <Sparkles size={24} aria-hidden="true" />
+              <p>{proposal.summary}</p>
+            </div>
+          ) : null}
+          {!proposal ? (
+            <div className="empty-run">
+              <Sparkles size={24} aria-hidden="true" />
+              <p>Plans are reviewed before any full-data transformation runs.</p>
+            </div>
+          ) : null}
+          {planError ? <p className="form-error" role="alert">{planError}</p> : null}
           <button className="run-button" type="button" disabled>
             <Play size={17} aria-hidden="true" />
             <span>Run approved plan</span>

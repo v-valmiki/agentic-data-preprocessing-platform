@@ -1,6 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -53,3 +54,20 @@ class UploadResponse(BaseModel):
 
 class UploadCompletionResponse(BaseModel):
     dataset: DatasetResponse
+
+
+class PlanRequest(BaseModel):
+    instruction: str = Field(min_length=8, max_length=2_000)
+
+
+class ClarificationQuestion(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    question: str = Field(min_length=1, max_length=1_000)
+    options: list[str] = Field(default_factory=list, max_length=8)
+
+
+class PlanProposalResponse(BaseModel):
+    kind: Literal["plan", "clarification"]
+    summary: str | None = Field(default=None, max_length=1_000)
+    plan: dict[str, Any] | None = None
+    questions: list[ClarificationQuestion] = Field(default_factory=list, max_length=5)

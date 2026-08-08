@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
-from app.api.routes import auth, datasets, health
+from app.api.routes import auth, datasets, health, plans
 from app.config import get_settings
 from app.session_store import SessionStore
 from app.storage import ArtifactStorage
@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(datasets.router, prefix=settings.api_prefix)
+    app.include_router(plans.router, prefix=settings.api_prefix)
     return app
 
 

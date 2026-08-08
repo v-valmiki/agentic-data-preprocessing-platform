@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     openrouter_auth_url: str = "https://openrouter.ai/auth"
     openrouter_token_url: str = "https://openrouter.ai/api/v1/auth/keys"
     default_model: str = "openai/gpt-4.1-mini"
+    openrouter_api_url: str = "https://openrouter.ai/api/v1/chat/completions"
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

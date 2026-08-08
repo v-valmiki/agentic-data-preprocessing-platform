@@ -57,7 +57,7 @@ async def create_upload(payload: UploadRequest, current_session: CurrentSession,
     db.add(dataset)
     await db.commit()
     await db.refresh(dataset)
-    return UploadResponse(dataset=serialize(dataset), upload_url=storage.presign_upload(storage_key, expected_content_type))
+    return UploadResponse(dataset=serialize(dataset), upload_url=storage.presign_upload(storage_key, expected_content_type), upload_headers={"Content-Type": expected_content_type})
 
 
 @router.post("/{dataset_id}/upload-complete", response_model=UploadCompletionResponse)

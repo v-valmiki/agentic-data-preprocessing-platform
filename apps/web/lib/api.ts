@@ -43,3 +43,44 @@ export async function getSession(): Promise<AuthStatus> {
 export async function logout(): Promise<void> {
   await request<void>("/auth/session", { method: "DELETE" });
 }
+
+export type Dataset = {
+  id: string;
+  display_name: string;
+  source_format: string;
+  byte_size: number;
+  status: string;
+  row_count: number | null;
+  column_count: number | null;
+  created_at: string;
+};
+
+type UploadTicket = {
+  dataset: Dataset;
+  upload_url: string;
+  upload_headers: Record<string, string>;
+};
+
+export async function uploadDataset(file: File): Promise<Dataset> {
+  const ticket = await request<UploadTicket>("/datasets/uploads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: file.name,
+      content_type: file.type || "application/octet-stream",
+      byte_size: file.size,
+    }),
+  });
+  const upload = await fetch(ticket.upload_url, {
+    method: "PUT",
+    headers: ticket.upload_headers,
+    body: file,
+  });
+  if (!upload.ok) {
+    throw new Error(`Direct upload failed (${upload.status})`);
+  }
+  const completed = await request<{ dataset: Dataset }>(`/datasets/${ticket.dataset.id}/upload-complete`, {
+    method: "POST",
+  });
+  return completed.dataset;
+}

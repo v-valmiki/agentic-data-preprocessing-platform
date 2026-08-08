@@ -4,7 +4,7 @@ import { FileUp, LogOut, Play, Send, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { getSession, logout, type AuthenticatedUser } from "@/lib/api";
+import { getSession, logout, uploadDataset, type AuthenticatedUser, type Dataset } from "@/lib/api";
 
 export function Workspace() {
   const router = useRouter();
@@ -12,6 +12,9 @@ export function Workspace() {
   const [loading, setLoading] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [instruction, setInstruction] = useState("");
+  const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -37,6 +40,22 @@ export function Workspace() {
     router.replace("/");
   }
 
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0];
+    if (!selected) return;
+    setFile(selected);
+    setDataset(null);
+    setUploadError(null);
+    setUploading(true);
+    try {
+      setDataset(await uploadDataset(selected));
+    } catch {
+      setUploadError("Upload could not be completed. Select the file again to retry.");
+    } finally {
+      setUploading(false);
+    }
+  }
   if (loading) {
     return <main className="loading-state">Preparing workspace</main>;
   }
@@ -71,31 +90,32 @@ export function Workspace() {
             className="visually-hidden"
             type="file"
             accept=".csv,.tsv,.json,.ndjson,.parquet,.xlsx,.xls"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            onChange={handleFileChange}
           />
           <button className="source-select" type="button" onClick={() => inputRef.current?.click()}>
             <FileUp size={20} aria-hidden="true" />
-            <span>{file ? "Choose another file" : "Choose a file"}</span>
+            <span>{uploading ? "Uploading" : file ? "Choose another file" : "Choose a file"}</span>
           </button>
-          {file ? <p className="file-meta">{formatBytes(file.size)} selected locally</p> : null}
-          <p className="quiet-note">Files are uploaded directly to private object storage when a run begins.</p>
+          {file ? <p className="file-meta">{formatBytes(file.size)} {dataset ? dataset.status.replace("_", " ") : "upload pending"}</p> : null}
+          {uploadError ? <p className="form-error" role="alert">{uploadError}</p> : null}
+          <p className="quiet-note">Files move directly to private object storage; the web app never proxies their contents.</p>
         </aside>
 
         <section className="canvas-pane">
           <div className="pane-heading">
             <p className="eyebrow">Pipeline</p>
-            <h2>{file ? "Describe the outcome" : "Select a source to start"}</h2>
+            <h2>{dataset ? "Describe the outcome" : "Select a source to start"}</h2>
           </div>
           <textarea
             value={instruction}
             onChange={(event) => setInstruction(event.target.value)}
             placeholder="Example: standardize column names, remove duplicate customer records, and keep completed orders"
-            disabled={!file}
+            disabled={!dataset || uploading}
             maxLength={2000}
           />
           <div className="composer-footer">
             <span>{instruction.length}/2000</span>
-            <button className="primary-button" type="button" disabled={!file || !instruction.trim()}>
+            <button className="primary-button" type="button" disabled={!dataset || !instruction.trim()}>
               <Send size={17} aria-hidden="true" />
               <span>Create plan</span>
             </button>

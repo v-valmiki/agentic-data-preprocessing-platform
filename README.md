@@ -54,3 +54,7 @@ The initial MVP is preserved in this repository history. The current branch is b
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Deployment
+
+See [deployment](docs/deployment.md) for the Vercel, API, worker, database, Redis, and R2 setup.

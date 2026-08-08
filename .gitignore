@@ -21,6 +21,10 @@ sample_data.csv
 node_modules/
 dist/
 build/
+.next/
+.turbo/
+.pnpm-store/
+*.tsbuildinfo
 coverage/
 npm-debug.log*
 yarn-debug.log*

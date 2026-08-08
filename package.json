@@ -1,0 +1,17 @@
+{
+  "name": "agentic-data-preprocessing-platform",
+  "private": true,
+  "version": "0.2.0",
+  "description": "A secure, agent-assisted platform for designing and running data preprocessing pipelines.",
+  "packageManager": "pnpm@10.14.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter web build",
+    "dev": "pnpm --filter web dev",
+    "lint": "pnpm --filter web lint",
+    "test": "pnpm --filter web test",
+    "typecheck": "pnpm --filter web typecheck"
+  }
+}

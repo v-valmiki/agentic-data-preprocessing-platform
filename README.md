@@ -1,125 +1,56 @@
-# Agentic Data Preprocessor
+# Agentic Data Preprocessing Platform
 
-An AI-assisted workspace for uploading tabular datasets, running natural-language preprocessing commands, reviewing version history, and creating quick visualizations.
+Turn an ambiguous data-cleaning request into a reviewable, reproducible preprocessing pipeline. The platform profiles a dataset, asks for missing intent, proposes a typed plan, shows a preview, and runs the approved transformation without exposing a user's model credentials to the browser or storing them permanently.
 
-This repository is intentionally kept as a working Phase 1 product. The current goal is a functional, deployable app with a clear path for later public modernization.
+## The problem
 
-## What It Does
+Preparing real-world data is repetitive, error-prone work. Analysts often inherit inconsistent CSVs, spreadsheets, JSON exports, database tables, and object-storage files, then translate a loosely defined request into brittle one-off scripts. Existing AI demos frequently solve this by asking a model to generate Python and executing it against the data. That is not a trustworthy production boundary.
 
-- Upload CSV, XLS, or XLSX datasets.
-- Create workflows from uploaded datasets.
-- Run natural-language data-cleaning commands.
-- Save each successful operation as a new dataset version.
-- Review operation history and jump between versions.
-- Download processed datasets as CSV or Excel.
-- Generate simple charts from selected columns.
-- Prompt deployed users for their own OpenAI API key without saving it.
+This project is an agent-assisted ETL control plane for small teams and individual practitioners who need faster preprocessing without giving up data awareness, reviewability, or control.
+
+## What it does
+
+- Ingests files first, with SQL and S3-compatible sources planned for the public beta.
+- Profiles schema, missingness, distributions, and data-quality signals before a transformation is proposed.
+- Converts natural-language instructions into a typed ETL plan rather than executable model-generated code.
+- Requests clarification when an instruction or data condition is ambiguous.
+- Previews transformations and requires approval for risky actions before a background worker processes the full dataset.
+- Preserves run history, validation results, and export artifacts with time-limited retention.
+
+## Security model
+
+Users authenticate with OpenRouter OAuth. The authorization exchange happens server-side and the resulting provider credential is encrypted in a short-lived server-side session; it is never placed in local storage or saved as a permanent application credential. Model requests use metadata and redacted samples by default, not full datasets.
+
+The platform does **not** use a visitor's ChatGPT, Claude, or Grok subscription as an API credential. Those products bill API usage separately. OpenRouter provides a supported authorization path that can let users select from compatible providers with their own account and budget.
 
 ## Architecture
 
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| Web | Next.js + TypeScript on Vercel | Authenticated workspace, uploads, previews, run status |
+| API | FastAPI + Python 3.13 | Auth, metadata, signed URLs, plan orchestration |
+| Worker | Polars + DuckDB | Safe, typed transformations and profiling |
+| Metadata | PostgreSQL | Users, datasets, plans, runs, clarifications |
+| Artifacts | S3-compatible object storage | Source files, Parquet artifacts, exports |
+| Coordination | Redis/Valkey | Expiring sessions, jobs, progress, rate limits |
+
+See [the architecture notes](docs/architecture.md) for the deployment boundary and operating principles.
+
+## Repository layout
+
 ```text
-agentic-data-preprocessor/
-  backend/   FastAPI API, SQLite persistence, pandas transformations
-  frontend/  React + Vite client deployed to Vercel
+apps/web/          Next.js workspace
+services/api/      FastAPI control plane
+services/worker/   Background ETL runtime
+packages/contracts Shared API contracts
+docs/              Architecture and contributor documentation
+legacy/            Archived MVP during the migration
 ```
 
-The frontend sends a user-entered OpenAI API key in the `X-OpenAI-API-Key` header for AI command requests. The key is stored only in browser memory and is cleared on refresh or tab close. For local development, the backend can also use `OPENAI_API_KEY` from `backend/.env`.
+## Development status
 
-## Local Setup
+The initial MVP is preserved in this repository history. The current branch is being rebuilt in incremental commits toward a deployable public beta. It is not yet suitable for production data.
 
-### Backend
+## License
 
-```powershell
-cd .\backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python .\run.py
-```
-
-Backend URLs:
-
-- API: `http://localhost:8000`
-- Swagger: `http://localhost:8000/docs`
-
-### Frontend
-
-```powershell
-cd .\frontend
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-Frontend URL:
-
-- App: `http://localhost:3000`
-
-## Environment Variables
-
-Backend `.env`:
-
-```env
-DATABASE_URL=sqlite:///./data.db
-ENVIRONMENT=development
-OPENAI_MODEL=gpt-4o-mini
-CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-OPENAI_API_KEY=
-```
-
-Frontend `.env`:
-
-```env
-VITE_API_URL=http://localhost:8000
-```
-
-## Deployment
-
-### Phase 1 Recommended Deployment
-
-Deploy the frontend to Vercel from the `frontend/` directory.
-
-Set this Vercel environment variable:
-
-```env
-VITE_API_URL=https://your-backend-url.example.com
-```
-
-Deploy the backend separately on a Python web host such as Render, Railway, or Fly.io:
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
-
-For a public demo, keep `OPENAI_API_KEY` empty on the backend so visitors use their own key through the app.
-
-Set `CORS_ORIGINS` on the backend to your Vercel frontend URL, for example:
-
-```env
-CORS_ORIGINS=https://your-vercel-app.vercel.app
-```
-
-### Phase 2 Upgrade Ideas
-
-- Move persistence from SQLite to Postgres.
-- Add real authentication and per-user workflow isolation.
-- Replace generated-code execution with a safer operation planner.
-- Add structured tests for API workflows and frontend interactions.
-- Consider serverless-compatible backend deployment if Vercel-only hosting is required.
-
-## Verification
-
-Current checks:
-
-```powershell
-cd .\backend
-.\.venv\Scripts\python.exe -m compileall app
-
-cd ..\frontend
-npm run build
-```
-
-## Notes
-
-Generated files, local databases, virtual environments, dependency folders, and secrets are ignored by `.gitignore` and should not be committed.
+MIT. See [LICENSE](LICENSE).

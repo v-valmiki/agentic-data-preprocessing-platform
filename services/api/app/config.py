@@ -13,7 +13,16 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     api_prefix: str = "/api/v1"
     allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    web_app_url: str = "http://localhost:3000"
+    database_url: str
     redis_url: str = "redis://localhost:6379/0"
+    artifact_bucket: str = Field(min_length=3)
+    r2_endpoint_url: str
+    r2_region: str = "auto"
+    r2_access_key_id: str = Field(min_length=1)
+    r2_secret_access_key: str = Field(min_length=1)
+    direct_upload_ttl_seconds: int = Field(default=900, ge=60, le=3_600)
+    max_upload_bytes: int = Field(default=5_368_709_120, ge=1, le=5_368_709_120)
     session_cookie_name: str = "adpp_session"
     session_ttl_seconds: int = Field(default=28_800, ge=300, le=86_400)
     oauth_state_ttl_seconds: int = Field(default=600, ge=60, le=3_600)

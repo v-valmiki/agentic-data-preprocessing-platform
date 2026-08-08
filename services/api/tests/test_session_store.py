@@ -24,10 +24,15 @@ class FakeRedis:
     async def expire(self, key: str, seconds: int) -> None:
         return None
 
-
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
+        database_url="postgresql+asyncpg://localhost/test",
+        artifact_bucket="test-artifacts",
+        r2_endpoint_url="http://localhost:9000",
+        r2_access_key_id="test-access-key",
+        r2_secret_access_key="test-secret-key",
+        web_app_url="http://localhost:3000",
         fernet_key=Fernet.generate_key().decode(),
         session_signing_secret="x" * 48,
         openrouter_client_id="test-client",

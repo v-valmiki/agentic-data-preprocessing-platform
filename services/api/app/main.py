@@ -4,9 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
-from app.api.routes import auth, health
+from app.api.routes import auth, datasets, health
 from app.config import get_settings
 from app.session_store import SessionStore
+from app.storage import ArtifactStorage
 
 
 @asynccontextmanager
@@ -15,6 +16,7 @@ async def lifespan(app: FastAPI):
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     app.state.redis = redis
     app.state.session_store = SessionStore(redis, settings)
+    app.state.artifact_storage = ArtifactStorage(settings)
     try:
         yield
     finally:
@@ -40,6 +42,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(auth.router, prefix=settings.api_prefix)
+    app.include_router(datasets.router, prefix=settings.api_prefix)
     return app
 
 

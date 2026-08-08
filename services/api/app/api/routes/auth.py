@@ -3,10 +3,11 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response, status
+from fastapi.responses import RedirectResponse
 
 from app.config import Settings, get_settings
-from app.dependencies import CurrentSession, get_session_store
-from app.schemas import AuthStatusResponse, AuthenticatedUser, OAuthCallbackResponse, OpenRouterStartResponse
+from app.dependencies import get_session_store
+from app.schemas import AuthStatusResponse, AuthenticatedUser, OpenRouterStartResponse
 from app.session_store import SessionStore
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -35,14 +36,13 @@ async def start_openrouter_auth(
     return OpenRouterStartResponse(authorization_url=f"{settings.openrouter_auth_url}?{query}")
 
 
-@router.get("/openrouter/callback", response_model=OAuthCallbackResponse)
+@router.get("/openrouter/callback", include_in_schema=False)
 async def complete_openrouter_auth(
-    response: Response,
     session_store: Annotated[SessionStore, Depends(get_session_store)],
     settings: Annotated[Settings, Depends(get_settings)],
     code: str = Query(min_length=1, max_length=4096),
     state: str = Query(min_length=1, max_length=512),
-) -> OAuthCallbackResponse:
+):
     next_path = await session_store.consume_oauth_state(state)
     if not next_path:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OAuth state.")
@@ -58,7 +58,8 @@ async def complete_openrouter_auth(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Provider did not return a credential.")
 
     session_id, _ = await session_store.create_session(provider_key)
-    response.set_cookie(
+    redirect_response = RedirectResponse(url=f"{settings.web_app_url.rstrip('/')}{next_path}", status_code=303)
+    redirect_response.set_cookie(
         key=settings.session_cookie_name,
         value=session_id,
         max_age=settings.session_ttl_seconds,
@@ -67,7 +68,7 @@ async def complete_openrouter_auth(
         samesite="lax",
         path="/",
     )
-    return OAuthCallbackResponse(next_path=next_path)
+    return redirect_response
 
 
 @router.get("/session", response_model=AuthStatusResponse)

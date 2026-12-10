@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 const controlPlaneUrl = process.env.CONTROL_PLANE_URL ?? "http://localhost:8000";
 
 const requestHeadersToStrip = new Set([
+  "accept-encoding",
   "connection",
   "content-length",
   "host",
@@ -31,6 +32,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   });
 
   const responseHeaders = new Headers(response.headers);
+  responseHeaders.delete("content-encoding");
   responseHeaders.delete("content-length");
   responseHeaders.delete("transfer-encoding");
 

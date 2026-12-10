@@ -16,4 +16,4 @@ RUN pip install --upgrade pip \
 WORKDIR /api
 EXPOSE 8000
 
-CMD ["sh", "-c", "redis-server --daemonize yes --save '' --appendonly no --bind 127.0.0.1 && (cd /worker && celery -A app.tasks worker --loglevel=INFO) & alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["python", "/api/start_production.py"]

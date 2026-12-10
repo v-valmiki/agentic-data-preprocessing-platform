@@ -1,4 +1,6 @@
 import base64
+import hashlib
+import json
 import os
 
 import pytest
@@ -58,3 +60,18 @@ async def test_user_identity_is_stable_without_storing_raw_key(settings: Setting
 
     assert first.user_id == second.user_id
     assert "sk-or-test-secret" not in first.user_id
+
+
+@pytest.mark.asyncio
+async def test_oauth_state_stores_a_pkce_verifier(settings: Settings) -> None:
+    redis = FakeRedis()
+    store = SessionStore(redis, settings)  # type: ignore[arg-type]
+
+    state, challenge = await store.create_oauth_state("/workspace")
+    payload = json.loads(redis.values[f"oauth-state:{state}"])
+    expected = base64.urlsafe_b64encode(
+        hashlib.sha256(payload["code_verifier"].encode()).digest()
+    ).decode().rstrip("=")
+
+    assert payload["next_path"] == "/workspace"
+    assert challenge == expected

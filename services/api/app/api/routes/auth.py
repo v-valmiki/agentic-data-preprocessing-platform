@@ -25,12 +25,14 @@ async def start_openrouter_auth(
     settings: Annotated[Settings, Depends(get_settings)],
     next_path: str = Query(default="/workspace", max_length=512),
 ) -> OpenRouterStartResponse:
-    state = await session_store.create_oauth_state(_validate_next_path(next_path))
+    state, code_challenge = await session_store.create_oauth_state(_validate_next_path(next_path))
     query = urlencode(
         {
             "callback_url": settings.openrouter_callback_url,
-            "client_id": settings.openrouter_client_id,
             "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+            "key_label": "Numa",
         }
     )
     return OpenRouterStartResponse(authorization_url=f"{settings.openrouter_auth_url}?{query}")
@@ -43,12 +45,16 @@ async def complete_openrouter_auth(
     code: str = Query(min_length=1, max_length=4096),
     state: str = Query(min_length=1, max_length=512),
 ):
-    next_path = await session_store.consume_oauth_state(state)
-    if not next_path:
+    oauth_state = await session_store.consume_oauth_state(state)
+    if not oauth_state:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OAuth state.")
+    next_path, code_verifier = oauth_state
 
     async with httpx.AsyncClient(timeout=15.0) as client:
-        token_response = await client.post(settings.openrouter_token_url, json={"code": code})
+        token_response = await client.post(
+            settings.openrouter_token_url,
+            json={"code": code, "code_verifier": code_verifier, "code_challenge_method": "S256"},
+        )
     if token_response.is_error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Provider authorization failed.")
 

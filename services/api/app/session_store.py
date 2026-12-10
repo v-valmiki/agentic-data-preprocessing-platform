@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import secrets
+from base64 import urlsafe_b64encode
 from dataclasses import asdict, dataclass
 
 from cryptography.fernet import Fernet
@@ -24,16 +25,18 @@ class SessionStore:
         self._settings = settings
         self._fernet = Fernet(settings.fernet_key.encode())
 
-    async def create_oauth_state(self, next_path: str) -> str:
+    async def create_oauth_state(self, next_path: str) -> tuple[str, str]:
         state = secrets.token_urlsafe(32)
+        code_verifier = secrets.token_urlsafe(64)
+        code_challenge = urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest()).decode().rstrip("=")
         await self._redis.set(
             f"oauth-state:{state}",
-            json.dumps({"next_path": next_path}),
+            json.dumps({"next_path": next_path, "code_verifier": code_verifier}),
             ex=self._settings.oauth_state_ttl_seconds,
         )
-        return state
+        return state, code_challenge
 
-    async def consume_oauth_state(self, state: str) -> str | None:
+    async def consume_oauth_state(self, state: str) -> tuple[str, str] | None:
         key = f"oauth-state:{state}"
         async with self._redis.pipeline(transaction=True) as pipeline:
             pipeline.get(key)
@@ -41,7 +44,11 @@ class SessionStore:
             value, _ = await pipeline.execute()
         if not value:
             return None
-        return str(json.loads(value).get("next_path", "/workspace"))
+        payload = json.loads(value)
+        verifier = payload.get("code_verifier")
+        if not isinstance(verifier, str) or not verifier:
+            return None
+        return str(payload.get("next_path", "/workspace")), verifier
 
     async def create_session(self, provider_key: str) -> tuple[str, SessionRecord]:
         session_id = secrets.token_urlsafe(48)

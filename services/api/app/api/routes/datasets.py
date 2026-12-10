@@ -69,7 +69,7 @@ async def complete_upload(dataset_id: UUID, current_session: CurrentSession,
         raise HTTPException(status_code=404, detail="Dataset not found.")
     try:
         uploaded_size = storage.object_size(dataset.storage_key)
-    except ClientError as error:
+    except (ClientError, FileNotFoundError, ValueError) as error:
         raise HTTPException(status_code=409, detail="Upload is not available yet.") from error
     if uploaded_size != dataset.byte_size:
         raise HTTPException(status_code=400, detail="Uploaded size does not match the declared file size.")

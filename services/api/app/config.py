@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str = "redis://localhost:6379/0"
     artifact_bucket: str = Field(min_length=3)
+    artifact_storage_mode: Literal["s3", "local"] = "s3"
+    local_artifact_path: str = "/tmp/numa-artifacts"
     r2_endpoint_url: str
     r2_region: str = "auto"
     r2_access_key_id: str = Field(min_length=1)
@@ -28,7 +30,7 @@ class Settings(BaseSettings):
     oauth_state_ttl_seconds: int = Field(default=600, ge=60, le=3_600)
     fernet_key: str
     session_signing_secret: str = Field(min_length=32)
-    openrouter_client_id: str = Field(min_length=1)
+    openrouter_client_id: str = ""
     openrouter_callback_url: str
     openrouter_auth_url: str = "https://openrouter.ai/auth"
     openrouter_token_url: str = "https://openrouter.ai/api/v1/auth/keys"
@@ -41,6 +43,13 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
         return [origin.rstrip("/") for origin in value]
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return value
 
     @property
     def cookie_secure(self) -> bool:

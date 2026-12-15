@@ -1,5 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import {
+  useState,
+  useEffect,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -21,6 +26,7 @@ import { active, signIn, logout, guest, type Account } from "@/lib/accounts";
 import { recent, persist } from "@/lib/files";
 import { demo, type Book } from "@/lib/lab";
 import { Importer } from "./importer";
+import DigitField from "./digit-field";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import "@/app/studio.css";
@@ -28,7 +34,7 @@ import "@/app/portal.css";
 
 const Studio = dynamic(() => import("./studio"), { ssr: false });
 const labs = ["North", "West", "East"];
-const palette = ["#80aaff", "#56dac8", "#ffb677"];
+const palette = ["#7aa9ff", "#59d9c6", "#ffb275"];
 const observations = demo().versions[0].rows;
 function Brand() {
   return (
@@ -61,11 +67,12 @@ function Plot({ lab = -1 }: { lab?: number }) {
             {observations
               .filter((r) => r.Lab === name)
               .map((r, j) => (
-                <circle
+                <rect
                   key={j}
-                  cx={16 + j * 15.45}
-                  cy={195 - (Number(r["Strength (MPa)"]) - 24) * 6.5}
-                  r={lab === -1 ? 4 : 5.8}
+                  x={12 + j * 15.45}
+                  y={191 - (Number(r["Strength (MPa)"]) - 24) * 6.5}
+                  width={lab === -1 ? 8 : 10}
+                  height={lab === -1 ? 8 : 10}
                 />
               ))}
           </g>
@@ -74,13 +81,28 @@ function Plot({ lab = -1 }: { lab?: number }) {
     </svg>
   );
 }
+function Motion({ moving, toggle }: { moving: boolean; toggle: () => void }) {
+  return (
+    <button onClick={toggle} aria-pressed={moving}>
+      background motion [{moving ? "On" : "Off"}]
+    </button>
+  );
+}
+const reduced = "(prefers-reduced-motion: reduce)";
+const prefersStill = () => matchMedia(reduced).matches;
+function watchMotion(changed: () => void) {
+  const query = matchMedia(reduced);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+type Moving = Parameters<typeof Motion>[0];
 function destination(path: string) {
   const doc = new URLSearchParams(location.search).get("document");
   return doc && /^[a-zA-Z0-9-]{1,64}$/.test(doc)
     ? path + "?document=" + encodeURIComponent(doc)
     : path;
 }
-function Login() {
+function Login(motion: Moving) {
   const [create, mode] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
@@ -115,7 +137,10 @@ function Login() {
             </div>
           </div>
         </div>
-        <small>Synthetic example · Strength (MPa) by load (kN)</small>
+        <div className="motion">
+          <small>Synthetic example · Strength (MPa) by load (kN)</small>
+          <Motion {...motion} />
+        </div>
       </section>
       <section className="access">
         <div>
@@ -227,12 +252,15 @@ function Login() {
             Guest mode includes the sample labs and any workflows saved here
             before sign-in was added.
           </small>
+          <div className="motion">
+            <Motion {...motion} />
+          </div>
         </div>
       </section>
     </main>
   );
 }
-function Dashboard({ account }: { account: Account }) {
+function Dashboard({ account, ...motion }: { account: Account } & Moving) {
   const [items, list] = useState<Book[]>([]),
     [query, search] = useState(""),
     [stars, star] = useState<string[]>([]),
@@ -312,6 +340,11 @@ function Dashboard({ account }: { account: Account }) {
               (name, i) => (
                 <a
                   key={name}
+                  style={
+                    {
+                      "--tone": i ? palette[i - 1] : "var(--ink)",
+                    } as CSSProperties
+                  }
                   href={
                     "/workspace?document=example" + (i ? "-" + labs[i - 1] : "")
                   }
@@ -395,7 +428,7 @@ function Dashboard({ account }: { account: Account }) {
                       star(next);
                     }}
                   >
-                    <Star size={16} fill={favorite ? "#ffb677" : "none"} />
+                    <Star size={16} fill={favorite ? "#ffb275" : "none"} />
                   </button>
                   <a href={"/workspace?document=" + b.id}>
                     <b>{b.title}</b>
@@ -435,6 +468,9 @@ function Dashboard({ account }: { account: Account }) {
           )}
         </section>
       </main>
+      <footer className="motion">
+        <Motion {...motion} />
+      </footer>
       {importing && (
         <Importer
           existing={[]}
@@ -473,7 +509,11 @@ export default function Portal({
 }: {
   screen: "entry" | "dashboard" | "workspace";
 }) {
-  const [account, set] = useState<Account | null | undefined>();
+  const [account, set] = useState<Account | null | undefined>(),
+    [choice, choose] = useState<boolean>();
+  const still = useSyncExternalStore(watchMotion, prefersStill, () => true);
+  const moving = choice ?? !still;
+  const motion = { moving, toggle: () => choose(!moving) };
   useEffect(() => {
     let enabled = true,
       timeout: number | undefined;
@@ -537,12 +577,13 @@ export default function Portal({
   if (account && screen === "workspace") return <Studio account={account} />;
   return (
     <div className="studio portal">
+      {screen !== "workspace" && <DigitField moving={moving} />}
       {account === undefined ? (
         <div className="opening">Opening Numa…</div>
       ) : account ? (
-        <Dashboard account={account} />
+        <Dashboard account={account} {...motion} />
       ) : (
-        <Login />
+        <Login {...motion} />
       )}
     </div>
   );

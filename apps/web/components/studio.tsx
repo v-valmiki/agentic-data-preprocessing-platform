@@ -353,7 +353,7 @@ export default function Studio({ account }: { account?: Account }) {
           <div className="flex heading">
             <div>
               <small className="eyebrow">
-                <Layers3 size={15} /> UNIFIED TABLE &nbsp; / &nbsp; V
+                <Layers3 size={15} /> Unified table / v
                 {book.versions.length}
               </small>
               <h1>{book.title || "Untitled study"}</h1>

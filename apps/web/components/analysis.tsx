@@ -43,16 +43,20 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
   useEffect(() => {
     let disposed = false,
       observer: ResizeObserver | undefined;
-    import("echarts").then((ec) => {
+    Promise.all([
+      import("echarts"),
+      // Labels are measured once, so the font has to be ready first.
+      document.fonts.load('12px "Departure Mono"').catch(() => null),
+    ]).then(([ec]) => {
       if (disposed || !el.current) return;
       const plot = ec.init(el.current, undefined, { renderer: "svg" });
       instance.current = plot;
-      const ink = light ? "#465467" : "#a5afc0",
-        line = light ? "#e6e9ef" : "#2a303b";
+      const ink = light ? "#465467" : "#a2acbd",
+        line = light ? "#d9dfe9" : "#2a3242";
       const axis = {
         axisLabel: { color: ink, hideOverlap: true },
         nameTextStyle: { color: ink },
-        splitLine: { lineStyle: { color: line } },
+        splitLine: { lineStyle: { color: line, type: [2, 6] } },
         axisLine: { lineStyle: { color: line } },
         nameLocation: "middle",
         nameGap: 34,
@@ -60,15 +64,18 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
       plot.setOption({
         color: light
           ? ["#2268ce", "#008376", "#bd6500", "#9547c7"]
-          : ["#719eff", "#4dd4c1", "#ffb56e", "#c499ff", "#ef8faf"],
+          : ["#7aa9ff", "#59d9c6", "#ffb275", "#c499ff", "#ef8faf"],
         animationDuration: 350,
         aria: { enabled: true },
-        textStyle: { fontFamily: "Segoe UI", color: ink },
+        textStyle: {
+          fontFamily: "Departure Mono, Consolas, monospace",
+          color: ink,
+        },
         legend: {
           top: 2,
           left: "center",
           textStyle: { color: ink },
-          icon: "circle",
+          icon: "rect",
           itemWidth: 9,
           itemHeight: 9,
           type: "scroll",
@@ -278,7 +285,8 @@ export function describe(rows: Row[], { x, y, group, kind }: Config) {
       series: groups.map((g) => ({
         name: g,
         type: type === "Time series" ? "line" : "scatter",
-        symbolSize: pts.length > 500 ? 4 : 9,
+        symbol: "rect",
+        symbolSize: pts.length > 500 ? 4 : 8,
         itemStyle: { opacity: 0.85 },
         data: pts
           .filter((p) => p.g === g)

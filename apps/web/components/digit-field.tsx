@@ -210,5 +210,5 @@ export default function DigitField({ moving }: { moving: boolean }) {
       node.removeEventListener("numa-play", play);
     };
   }, []);
-  return <canvas ref={canvas} className="field" aria-hidden="true" />;
+  return <canvas ref={canvas} className="digits" aria-hidden="true" />;
 }

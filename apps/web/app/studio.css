@@ -1,27 +1,31 @@
 .studio {
-  --bg: #101114;
-  --panel: #191b20;
-  --surface: #22252c;
-  --edge: #30343d;
-  --ink: #f0f3f9;
-  --muted: #a1abbb;
-  --accent: #8db4ff;
-  --tint: #202e47;
-  --green: #55d2bc;
+  --bg: #07090e;
+  --panel: #0b0e14;
+  --surface: #121722;
+  --edge: #2a3242;
+  --frame: #4a5568;
+  --ink: #f6f8ff;
+  --muted: #a2acbd;
+  --accent: #8abaff;
+  --tint: #111d33;
+  --green: #59d9c6;
+  --fill: #2e6df2;
+  --pixel: "Departure Mono", Consolas, monospace;
   color-scheme: dark;
   background: var(--bg);
   color: var(--ink);
   min-height: 100vh;
   font:
-    14px/1.5 "Segoe UI",
-    system-ui,
+    14px/1.5 NumaGeist,
+    Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
   &.light {
     --bg: #f5f7fa;
     --panel: #fff;
     --surface: #f1f4f9;
-    --edge: #dce2eb;
+    --edge: #d3dbe7;
+    --frame: #8390a6;
     --ink: #182234;
     --muted: #53617a;
     --accent: #2055b0;
@@ -38,20 +42,24 @@
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  & h1,
+  & h2,
+  & h3 {
+    font-family: var(--pixel);
+    font-weight: 400;
+  }
   & h1 {
-    font-size: 26px;
-    font-weight: 610;
-    letter-spacing: -0.8px;
+    font-size: 32px;
+    line-height: 1.15;
+    letter-spacing: -0.04em;
     margin: 5px 0;
   }
   & h2 {
-    font-size: 17px;
-    font-weight: 600;
-    letter-spacing: -0.25px;
+    font-size: 18px;
+    letter-spacing: -0.02em;
   }
   & h3 {
     font-size: 15px;
-    font-weight: 600;
     margin: 20px 0 10px;
   }
   & p {
@@ -77,7 +85,7 @@
     background: transparent;
     border: 1px solid transparent;
     padding: 8px 11px;
-    border-radius: 8px;
+    border-radius: 0;
     max-width: 100%;
     min-width: 0;
   }
@@ -96,8 +104,8 @@
   & button {
     justify-content: center;
     white-space: nowrap;
-    font-weight: 500;
-    font-size: 13.5px;
+    font-family: var(--pixel);
+    font-size: 13px;
     transition: background 0.15s;
   }
   & button:hover,
@@ -114,12 +122,17 @@
     padding: 8px;
   }
   & .primary {
-    background: #2862d7;
+    background: var(--fill);
     color: white;
-    border: 1px solid #4078ed;
+    border: 1px solid #518eff;
   }
-  & .primary:hover {
-    background: #3370ed;
+  & .primary:hover:not(:disabled) {
+    color: var(--bg);
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+  & button:active:not(:disabled) {
+    transform: translateY(1px);
   }
   & .active,
   & .active:hover {
@@ -137,15 +150,16 @@
   }
   & .mark {
     padding: 0 4px;
-    font-size: 20px;
-    font-weight: 650;
-    letter-spacing: -0.65px;
+    font-size: 22px;
   }
   & .logo {
     width: 32px;
     height: 32px;
-    border-radius: 8px;
-    background: #316ce4 url(/numa.png) center/24px no-repeat;
+    border-radius: 0;
+    background: url(/numa.png) center/contain no-repeat;
+  }
+  &.light .logo {
+    filter: invert(1);
   }
   & .divider {
     font-size: 21px;
@@ -154,11 +168,11 @@
     margin: 0 4px;
   }
   & .title {
-    font-weight: 550;
-    font-size: 16px;
+    font-family: var(--pixel);
+    font-size: 15px;
     padding: 4px 6px;
     max-width: 32vw;
-    width: 225px;
+    width: 290px;
   }
   & .saved {
     gap: 5px;
@@ -171,7 +185,28 @@
   & nav button {
     flex: none;
     color: var(--muted);
-    padding: 7px 12px;
+    padding: 7px 4px;
+  }
+  /* Brackets mark the open tab, as they do on the home page. */
+  & nav button:before,
+  & nav button:after {
+    content: "[";
+    visibility: hidden;
+  }
+  & nav button:after {
+    content: "]";
+  }
+  & nav .active:before,
+  & nav .active:after {
+    visibility: visible;
+  }
+  & nav .active,
+  & nav .active:hover {
+    background: none;
+  }
+  & nav button:hover {
+    color: var(--accent);
+    background: none;
   }
   & .body {
     display: grid;
@@ -190,16 +225,16 @@
   }
   & .eyebrow {
     margin: 0;
-    letter-spacing: 1.4px;
-    font-weight: 600;
-    font-size: 11px;
+    font-family: var(--pixel);
+    font-size: 12px;
     color: var(--accent);
+    text-transform: none;
   }
   & .heading button,
   & .full,
   & .suggest,
   & .pages button {
-    border: 1px solid var(--edge);
+    border: 1px solid var(--frame);
     background: var(--panel);
   }
   & .heading button:hover,
@@ -208,8 +243,13 @@
     border-color: var(--accent);
     background: var(--tint);
   }
-  & .full.primary {
-    background: #2862d7;
+  & .full.primary:not(:hover) {
+    border-color: #518eff;
+    background: var(--fill);
+  }
+  & .full.primary:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--ink);
   }
   & .metrics {
     display: grid;
@@ -222,18 +262,19 @@
     align-items: center;
     justify-content: space-between;
     border: 1px solid var(--edge);
-    border-radius: 11px;
+    border-radius: 0;
     background: var(--panel);
     padding: 13px 17px;
   }
   & strong {
-    font-size: 21px;
-    font-weight: 580;
+    font-family: var(--pixel);
+    font-size: 24px;
+    font-weight: 400;
   }
   & article {
     background: var(--panel);
     border: 1px solid var(--edge);
-    border-radius: 14px;
+    border-radius: 0;
     padding: 20px;
     min-width: 0;
   }
@@ -249,7 +290,7 @@
   & .hint {
     background: var(--tint);
     padding: 13px;
-    border-radius: 10px;
+    border-radius: 0;
     overflow-wrap: anywhere;
   }
   & .hint p {
@@ -282,7 +323,7 @@
   & select,
   & input:not(.title) {
     background: var(--surface);
-    border: 1px solid var(--edge);
+    border: 1px solid var(--frame);
     color: var(--ink);
     font-size: 13px;
     display: block;
@@ -321,7 +362,7 @@
     gap: 10px;
     background: var(--tint);
     color: var(--ink);
-    border-radius: 9px;
+    border-radius: 0;
     padding: 12px 15px;
     margin: 0;
     font-size: 13px;
@@ -359,8 +400,8 @@
   }
   & .compose {
     background: var(--bg);
-    border: 1px solid var(--edge);
-    border-radius: 12px;
+    border: 1px solid var(--frame);
+    border-radius: 0;
     margin: 22px 0 12px;
     padding: 10px;
   }
@@ -405,7 +446,8 @@
     top: 0;
     color: var(--muted);
     background: var(--surface);
-    font-weight: 550;
+    font-family: var(--pixel);
+    font-weight: 400;
   }
   & tr:hover td {
     background: var(--tint);
@@ -428,11 +470,10 @@
     width: min(820px, 100%);
     max-height: 93vh;
     overflow: auto;
-    border-radius: 16px;
+    border-radius: 0;
     padding: 24px;
     background: var(--panel);
-    border: 1px solid var(--edge);
-    box-shadow: 0 20px 90px #0005;
+    border: 1px solid var(--frame);
   }
   & .small {
     width: min(540px, 100%);
@@ -447,7 +488,7 @@
     background: var(--tint);
     color: var(--accent);
     font-size: 15px;
-    border-radius: 12px;
+    border-radius: 0;
     cursor: pointer;
   }
   & .drop input {
@@ -468,7 +509,7 @@
   }
   & summary {
     cursor: pointer;
-    font-weight: 550;
+    font-family: var(--pixel);
     overflow-wrap: anywhere;
   }
   & .mapping {
@@ -484,7 +525,7 @@
     color: #fa8e74;
     background: #41291e;
     padding: 10px;
-    border-radius: 8px;
+    border-radius: 0;
     white-space: normal;
   }
 }
@@ -524,7 +565,8 @@
     grid-template-columns: repeat(3, 1fr);
   }
   .studio nav button {
-    padding: 6px 1px;
+    padding: 6px 0;
+    gap: 4px;
     font-size: 12px;
     margin: 0;
   }
@@ -562,11 +604,14 @@
   .studio .metrics > * {
     padding: 7px;
   }
+  .studio .metrics small {
+    font-family: NumaGeist, Arial, sans-serif;
+  }
   .studio small {
     font-size: 11px;
   }
   .studio h1 {
-    font-size: 21px;
+    font-size: 24px;
   }
   .studio .dialog {
     padding: 16px;
@@ -586,5 +631,10 @@
   }
   .studio .controls label {
     min-width: 40%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio * {
+    transition: none !important;
   }
 }

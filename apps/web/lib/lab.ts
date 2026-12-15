@@ -1,0 +1,380 @@
+import { conversion } from "./units";
+export type Row = Record<string, string>;
+export type Source = {
+  skip?: number;
+  name: string;
+  headers: string[];
+  rows: Row[];
+  map: Row;
+  scale: Row;
+};
+export type Revision = {
+  title: string;
+  rows: Row[];
+  at: number;
+  recipe?: unknown;
+};
+export type Book = {
+  id: string;
+  title: string;
+  sources: Source[];
+  versions: Revision[];
+  updated: number;
+};
+export const origin = "Source file",
+  line = "Source record";
+export const keys = (rows: Row[]) =>
+  Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+export const fmt = (x: number) =>
+  Number.isFinite(x)
+    ? x.toLocaleString("en-US", { maximumSignificantDigits: 5 })
+    : "—";
+export const num = (s?: string) =>
+  s &&
+  /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s.trim()) &&
+  Number.isFinite(+s)
+    ? +s
+    : NaN;
+export const missing = (s?: string) => !s?.trim();
+export function columns(rows: Row[]) {
+  return keys(rows).map((name) => {
+    const values = rows.map((r) => r[name] ?? ""),
+      valid = values.filter((v) => !missing(v)),
+      numbers = valid.map(num).filter(Number.isFinite);
+    const date =
+      valid.length > 0 &&
+      valid.every(
+        (v) =>
+          /^\d{4}-\d\d-\d\d(?:T.*)?$/.test(v) && Number.isFinite(Date.parse(v)),
+      );
+    return {
+      name,
+      blank: values.length - valid.length,
+      unique: new Set(valid).size,
+      numeric:
+        numbers.length > 0 &&
+        numbers.length >= valid.length * 0.8 &&
+        !valid.some((v) => /^0\d/.test(v)) &&
+        !/^(id|.*[ _]id|Source record)$/i.test(name),
+      date,
+      invalid: valid.length - numbers.length,
+      numbers,
+    };
+  });
+}
+function safe(name: string) {
+  if (
+    !name.trim() ||
+    name.length > 150 ||
+    name in Object.prototype ||
+    [line, origin, "Lookup file", "Lookup record"].includes(name)
+  )
+    throw Error("Rename the reserved or empty header “" + name + "”.");
+  return name;
+}
+export function source(name: string, grid: unknown[][]): Source {
+  const [head, ...body] = grid;
+  if (!head?.length || !body.length || head.length > 120 || body.length > 30000)
+    throw Error(
+      "Expected a header and 1–30,000 records with up to 120 fields.",
+    );
+  const headers = Array.from(head, (x) => {
+    const label = String(x ?? "").trim();
+    return safe(
+      [line, origin, "Lookup file", "Lookup record"].includes(label)
+        ? "Previous " + label
+        : label,
+    );
+  });
+  if (new Set(headers).size !== headers.length)
+    throw Error(
+      "Duplicate field names in " + name + ". Give each column a unique name.",
+    );
+  const rows = body.map((r, i) => {
+    if (r.length > headers.length)
+      throw Error("Extra fields at record " + (i + 1) + " in " + name);
+    return Object.fromEntries(
+      headers.map((h, j) => {
+        const v = r[j];
+        if (typeof v === "object" && v !== null && !(v instanceof Date))
+          throw Error(
+            "Nested data in " + h + ". Flatten it into a table first.",
+          );
+        return [h, v instanceof Date ? v.toISOString() : String(v ?? "")];
+      }),
+    );
+  });
+  const map = Object.fromEntries(
+    headers.map((h) => [
+      h,
+      /^sample[ _-]?(id|number|no\.?)$/i.test(h) ? "Sample ID" : h,
+    ]),
+  );
+  return { name, headers, rows, map, scale: {} };
+}
+export function combine(
+  files: Source[],
+  mode: "Stack" | "Lookup",
+  key: string,
+  base: Row[] = [],
+) {
+  if (!files.length) throw Error("Choose at least one source.");
+  const existingNames = new Set(base.map((r) => r[origin]));
+  if (
+    new Set([...existingNames, ...files.map((f) => f.name)]).size !==
+    files.length + existingNames.size
+  )
+    throw Error("Give each source a distinct filename.");
+  const groups = files.map((f) => {
+    const names = f.headers.map((h) => safe(f.map[h].trim()));
+    f.headers.forEach((h, j) => {
+      const required = conversion(h, names[j]);
+      if (required && Math.abs(num(f.scale[h] ?? "1") / required - 1) > 1e-10)
+        throw Error(
+          "Use multiplier " + required + " for " + h + " → " + names[j] + ".",
+        );
+    });
+    if (new Set(names).size !== names.length)
+      throw Error("Two columns map to the same field in " + f.name);
+    return f.rows.map((r, i) => {
+      const row = Object.fromEntries(
+        f.headers.map((h, j) => {
+          const factor = num(f.scale[h] ?? "1"),
+            v = r[h];
+          if (!Number.isFinite(factor) || factor <= 0)
+            throw Error("Enter a positive multiplier for " + h);
+          if (factor === 1 || missing(v)) return [names[j], v];
+          if (!Number.isFinite(num(v) * factor))
+            throw Error("Cannot scale " + h + " at record " + (i + 1));
+          return [names[j], String(num(v) * factor)];
+        }),
+      );
+      return { ...row, [origin]: f.name, [line]: String(i + 1) } as Row;
+    });
+  });
+  let rows = base.length ? base : groups.shift()!,
+    unmatched = 0,
+    unused = 0;
+  if (mode === "Stack") rows = rows.concat(...groups);
+  else {
+    if (
+      groups.length !== 1 ||
+      !key ||
+      !Object.hasOwn(rows[0], key) ||
+      !Object.hasOwn(groups[0][0], key)
+    )
+      throw Error(
+        "Choose one measurement table and one lookup with a shared field.",
+      );
+    const lookup = groups[0],
+      index = new Map(lookup.map((r) => [r[key], r]));
+    if (index.size !== lookup.length || lookup.some((r) => missing(r[key])))
+      throw Error(
+        "Lookup keys must be unique and nonblank. Repeated measurement IDs are allowed on the left.",
+      );
+    const extras = keys(lookup).filter((n) => ![key, line, origin].includes(n));
+    if (keys(rows).some((n) => extras.includes(n) || n.startsWith("Lookup ")))
+      throw Error("Rename overlapping lookup columns before joining.");
+    const used = new Set<string>();
+    rows = rows.map((r) => {
+      const hit = index.get(r[key]);
+      if (!hit) unmatched++;
+      else used.add(r[key]);
+      return {
+        ...r,
+        ...Object.fromEntries(extras.map((h) => [h, hit?.[h] ?? ""])),
+        "Lookup file": hit?.[origin] ?? "",
+        "Lookup record": hit?.[line] ?? "",
+      };
+    });
+    unused = index.size - used.size;
+  }
+  if (rows.length > 30000 || keys(rows).length * rows.length > 500000)
+    throw Error(
+      "Split this batch into smaller tables (30,000 records and 500,000 cells per document).",
+    );
+  return { rows, unmatched, unused };
+}
+export function exampleSources(): Source[] {
+  const sources = ["North.csv", "West.xlsx · Run 1", "East.tsv"].map(
+    (name, g) => {
+      const headers = [
+        ["Sample ID", "Sample_ID", "Sample no"][g],
+        "Lab",
+        "Day",
+        g === 1 ? "Load (N)" : "Load (kN)",
+        "Strength (MPa)",
+        "Strain (%)",
+      ];
+      const f = source(name, [
+        headers,
+        ...Array.from({ length: 28 }, (_, i) => {
+          const load = 2 + i * 0.21;
+          return [
+            name[0] + "-" + String(i + 1).padStart(3, "0"),
+            name.split(".")[0],
+            i + 1,
+            +(load * (g === 1 ? 1000 : 1)).toFixed(3),
+            +(17 + load * 4 + g * 2 + Math.sin(i * 1.8 + g) * 2.2).toFixed(2),
+            i % 13 === 0 ? "" : +(load * 0.24 + g * 0.05).toFixed(2),
+          ];
+        }),
+      ]);
+      return f;
+    },
+  );
+  return sources;
+}
+
+export function demo(index?: number): Book {
+  const sources = exampleSources();
+  if (index !== undefined) {
+    const lab = sources[index];
+    const name = lab.name.split(".")[0];
+    return {
+      id: "example-" + name,
+      title: name + " lab study",
+      sources: [lab],
+      updated: 0,
+      versions: [
+        { title: lab.name, at: 0, rows: combine([lab], "Stack", "").rows },
+      ],
+    };
+  }
+  sources[1].map["Load (N)"] = "Load (kN)";
+  sources[1].scale["Load (N)"] = "0.001";
+  return {
+    id: "example",
+    title: "Material strength study",
+    updated: 0,
+    sources,
+    versions: [
+      {
+        title: "Combined three labs · N to kN",
+        at: 0,
+        rows: combine(sources, "Stack", "").rows,
+      },
+    ],
+  };
+}
+export const actions = [
+  "Trim whitespace",
+  "Remove exact duplicates",
+  "Drop blank rows",
+  "Fill blanks",
+  "Filter equals",
+  "Sort ascending",
+  "Sort descending",
+  "Keep first per key",
+  "Keep last per key",
+  "Show trends",
+  "Compare groups",
+  "Fit model",
+  "Simulate mean",
+] as const;
+export type Action = (typeof actions)[number];
+export type Step = { action: Action; column: string; value: string };
+export const globalOps = actions.slice(0, 2);
+export function transform(rows: Row[], { action, column, value }: Step) {
+  const fields = keys(rows).filter(
+    (c) => ![origin, line, "Lookup file", "Lookup record"].includes(c),
+  );
+  if (!globalOps.includes(action) && !fields.includes(column))
+    throw Error("Choose a data column first.");
+  const seen = new Set<string>();
+  switch (action) {
+    case "Trim whitespace":
+      return rows.map((r) => ({
+        ...r,
+        ...Object.fromEntries(
+          fields
+            .filter((c) => Object.hasOwn(r, c))
+            .map((c) => [c, r[c].trim()]),
+        ),
+      }));
+    case "Keep first per key":
+    case "Keep last per key":
+    case "Remove exact duplicates": {
+      const reverse = action === "Keep last per key";
+      const out = (reverse ? [...rows].reverse() : rows).filter((r) => {
+        const id =
+          action === "Remove exact duplicates"
+            ? JSON.stringify(fields.map((c) => r[c] ?? ""))
+            : r[column];
+        if (missing(id)) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      return reverse ? out.reverse() : out;
+    }
+    case "Fill blanks":
+      if (!value.trim()) throw Error("Enter a replacement.");
+      return rows.map((r) =>
+        missing(r[column]) ? { ...r, [column]: value } : r,
+      );
+    case "Drop blank rows":
+      return rows.filter((r) => !missing(r[column]));
+    case "Filter equals":
+      return rows.filter((r) => r[column] === value);
+    case "Sort ascending":
+    case "Sort descending": {
+      const numeric = rows.every(
+        (r) => missing(r[column]) || Number.isFinite(num(r[column])),
+      );
+      return [...rows].sort((a, b) =>
+        missing(a[column])
+          ? +!missing(b[column])
+          : missing(b[column])
+            ? -1
+            : (numeric
+                ? num(a[column]) - num(b[column])
+                : a[column].localeCompare(b[column])) *
+              (action === "Sort ascending" ? 1 : -1),
+      );
+    }
+    default:
+      throw Error("Unknown transformation.");
+  }
+}
+export function localPlan(text: string, fields: string[]): Step | null {
+  const t = text.toLowerCase();
+  const column =
+    [...fields]
+      .sort((a, b) => b.length - a.length)
+      .find((c) => t.includes(c.toLowerCase())) ?? "";
+  const action: Action | undefined = /simulat|bootstrap/.test(t)
+    ? "Simulate mean"
+    : /model|predict|regress/.test(t)
+      ? "Fit model"
+      : /compare|group/.test(t)
+        ? "Compare groups"
+        : /trend|plot|chart|visual|explain|correlat/.test(t)
+          ? "Show trends"
+          : /trim|whitespace/.test(t)
+            ? "Trim whitespace"
+            : /duplicat|dedup/.test(t)
+              ? /last/.test(t)
+                ? "Keep last per key"
+                : /first/.test(t)
+                  ? "Keep first per key"
+                  : "Remove exact duplicates"
+              : /sort/.test(t)
+                ? /desc|highest/.test(t)
+                  ? "Sort descending"
+                  : "Sort ascending"
+                : /drop|remove/.test(t) && /blank|missing|null/.test(t)
+                  ? "Drop blank rows"
+                  : /fill/.test(t)
+                    ? "Fill blanks"
+                    : /filter|equals/.test(t)
+                      ? "Filter equals"
+                      : undefined;
+  return action
+    ? {
+        action,
+        column,
+        value: text.match(/(?:with |equals |=[ ]*)(.+)$/i)?.[1] ?? "",
+      }
+    : null;
+}

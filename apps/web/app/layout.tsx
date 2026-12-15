@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import "./styles.css";
 
 export const metadata: Metadata = {
-  title: "Agentic Data Preprocessing Platform",
-  description: "Reviewable, agent-assisted data preprocessing.",
+  title: "Numa | Lab workspace",
+  description: "Combine lab files, review changes and explore measurements.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

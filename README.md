@@ -1,4 +1,14 @@
-# Agentic Data Preprocessing Platform
+# Numa
+
+The public homepage at / introduces the workspace with an animated ASCII logo. Choose Get started for /sign-in, or Try sample data to open a synthetic study directly. The animation has pause and replay controls and respects reduced-motion preferences. The dashboard at /dashboard opens recent workflows and examples in /workspace. Combine instrument exports, map headers and units, join metadata, preview cleaning steps, explore charts and compare models on held-out groups. A synthetic materials study is included. Start with [the lab workspace guide](docs/lab-studio.md) for supported formats, scientific assumptions, local limits and the deployment plan.
+
+With Node 22+ and pnpm 10.14.0, run `pnpm install --frozen-lockfile` and `pnpm --filter web dev`. Open the web root. Guest mode includes workflows saved before local accounts were introduced. Optional direct model access requires the web environment settings documented in the guide.
+
+Local workflows use this browser's IndexedDB. Export your results and retain the original files. Avoid sensitive records and shared browser profiles. No production data or identity migration is included.
+
+## Legacy hosted service
+
+The former OpenRouter UI remains under `/legacy`. The following notes describe the earlier service architecture and its intended capabilities. They do not describe the new local workspace.
 
 Turn an ambiguous data-cleaning request into a reviewable, reproducible preprocessing pipeline. The platform profiles a dataset, asks for missing intent, proposes a typed plan, shows a preview, and runs the approved transformation without exposing a user's model credentials to the browser or storing them permanently.
 

@@ -1,0 +1,343 @@
+.portal {
+  & .opening {
+    display: grid;
+    place-items: center;
+    height: 100vh;
+    color: var(--muted);
+  }
+  & .brand,
+  & .pair,
+  & .legend,
+  & .legend small,
+  & .field,
+  & .lead p,
+  & .bookline,
+  & .shortcuts,
+  & a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  & .brand {
+    font-size: 23px;
+    font-weight: 650;
+    letter-spacing: -0.85px;
+  }
+  & .pair {
+    justify-content: space-between;
+  }
+  & a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  & a:hover {
+    text-decoration: underline;
+  }
+  & .entry {
+    max-width: none;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    padding: 0;
+    min-height: 100dvh;
+  }
+  & .story {
+    padding: 5vh 6vw;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-right: 1px solid var(--edge);
+    background:
+      radial-gradient(ellipse at 18% 45%, #1d3356aa, transparent 65%),
+      linear-gradient(130deg, #151c2a, #10151e);
+  }
+  & .intro {
+    width: min(100%, 490px);
+    align-self: center;
+    margin: 30px auto;
+  }
+  & .intro h1 {
+    font-size: clamp(38px, 4.55vw, 80px);
+    line-height: 1.07;
+    letter-spacing: -0.055em;
+  }
+  & .intro h1 span {
+    color: #86b1ff;
+  }
+  & .intro p {
+    font-size: 17px;
+    max-width: 420px;
+    margin: 24px 0 34px;
+  }
+  & .specimen {
+    border: 1px solid #ffffff26;
+    background: #141b29dc;
+    border-radius: 17px;
+    padding: 20px;
+    box-shadow: 0 16px 48px #080d1855;
+  }
+  & .mini {
+    width: 100%;
+    display: block;
+    margin: 12px 0;
+  }
+  & .legend {
+    justify-content: center;
+    gap: 18px;
+  }
+  & .legend i {
+    border-radius: 50%;
+    width: 7px;
+    height: 7px;
+  }
+  & .access {
+    display: grid;
+    place-items: center;
+    padding: 40px 24px;
+  }
+  & .access > div {
+    width: min(100%, 380px);
+  }
+  & .access .brand {
+    display: none;
+  }
+  & .access h1,
+  & .hub h1 {
+    font-size: 32px;
+    letter-spacing: -1.25px;
+  }
+  & .access p {
+    font-size: 15px;
+    margin: 8px 0 26px;
+  }
+  & .access label {
+    font-size: 14px;
+    color: var(--ink);
+    margin: 18px 0;
+  }
+  & .field {
+    border: 1px solid var(--edge);
+    background: var(--panel);
+    color: var(--muted);
+    padding: 0 13px;
+    border-radius: 9px;
+    margin-top: 7px;
+    height: 46px;
+  }
+  & .field:focus-within {
+    border-color: var(--accent);
+  }
+  & .field input:not(.title) {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font-size: 14px;
+    outline: none;
+  }
+  & .field button {
+    padding: 6px;
+  }
+  & .cta,
+  & .switch {
+    width: 100%;
+    font-size: 14px;
+  }
+  & .cta {
+    height: 45px;
+    font-weight: 600;
+  }
+  & .cta.primary {
+    margin-top: 24px;
+  }
+  & .switch {
+    color: var(--accent);
+    margin-top: 9px;
+  }
+  & .guest {
+    border-color: var(--edge);
+    background: var(--panel);
+  }
+  & .guest:hover {
+    background: var(--surface);
+  }
+  & .notice {
+    display: block;
+    text-align: center;
+    margin: 14px auto 0;
+    max-width: 340px;
+  }
+  & .or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    margin: 16px 0;
+  }
+  & .or:before,
+  & .or:after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--edge);
+  }
+  & .hub header {
+    padding: 14px 5vw;
+  }
+  & .person {
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .hub main {
+    max-width: 1180px;
+    padding: 40px 32px;
+    margin: auto;
+  }
+  & .lead {
+    margin-bottom: 34px;
+  }
+  & .lead p {
+    margin: 4px 0;
+  }
+  & .lead .primary {
+    padding: 12px 18px;
+  }
+  & .templates {
+    margin: 16px 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  & .templates a {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 13px;
+    overflow: hidden;
+    display: block;
+    color: var(--ink);
+    transition:
+      transform 0.16s,
+      border-color 0.16s;
+  }
+  & .templates a:hover {
+    text-decoration: none;
+    border-color: var(--accent);
+    transform: translateY(-3px);
+  }
+  & .templates .mini {
+    margin: 0;
+    background: linear-gradient(125deg, #1f2b41, #151b25);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--edge);
+  }
+  & .templates a > div {
+    padding: 14px 16px;
+    position: relative;
+  }
+  & .templates a > div svg {
+    position: absolute;
+    right: 16px;
+    top: 17px;
+    color: var(--muted);
+  }
+  & .templates small,
+  & .bookline small {
+    display: block;
+    margin-top: 3px;
+  }
+  & .shortcuts {
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 13px;
+  }
+  & .recents {
+    margin: 40px auto;
+  }
+  & .recents .field {
+    margin: 0;
+    height: 37px;
+  }
+  & .recents .pair {
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  & .zero {
+    border: 1px dashed #384252;
+    background: #15181df0;
+    border-radius: 12px;
+    text-align: center;
+    padding: 34px;
+  }
+  & .zero svg {
+    color: var(--accent);
+  }
+  & .zero h3 {
+    margin: 10px 0 0;
+  }
+  & .zero p {
+    margin: 6px 0;
+  }
+  & .bookline {
+    border-top: 1px solid var(--edge);
+    padding: 12px 0;
+  }
+  & .bookline a {
+    display: block;
+    margin-right: auto;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  & .bookline button {
+    padding: 7px;
+  }
+}
+@media (max-width: 800px) {
+  .portal .story {
+    display: none;
+  }
+  .portal .entry {
+    display: block;
+  }
+  .portal .access {
+    min-height: 100dvh;
+  }
+  .portal .access .brand {
+    display: flex;
+    margin-bottom: 35px;
+  }
+  .portal .templates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .portal .hub main {
+    padding: 22px 16px;
+  }
+  .portal .lead {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .portal .templates a > div {
+    padding: 12px;
+  }
+  .portal .templates a > div svg,
+  .portal .bookline > small {
+    display: none;
+  }
+  .portal .recents .field {
+    width: 100%;
+  }
+  .portal .hub header {
+    gap: 3px;
+  }
+  .portal .hub h2 {
+    font-size: 15px;
+  }
+  .portal .pair a {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .portal .access .field input:not(.title) {
+    font-size: 16px;
+  }
+}

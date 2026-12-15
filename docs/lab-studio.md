@@ -1,0 +1,96 @@
+# Numa lab workspace
+
+## Product plan and research
+
+The acceptance task is to bring together measurements from three materials-testing labs, resolve differing headers and units, enrich the resulting table with sample metadata, inspect a trend, compare a model against a baseline and export evidence someone else can verify.
+
+| Research finding | Design decision | Failure test |
+| --- | --- | --- |
+| [NIST's LIMS roadmap](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2216.pdf) describes ingestion, reformatting, sample tracking, instrument settings and provenance as related problems. | Treat each file and worksheet as a named source. Retain raw values and row references. Separate stacking repeated measurements from joining metadata. | Two sample rows with the same ID must survive a metadata join. Reject ambiguous lookup keys. |
+| [Data Carpentry on dates](https://lessons.datacarpentry.org/R-ecology-lesson/instructor/02-starting-with-data.html) illustrates inconsistent representations, conversion and missing dates. | Preserve text identifiers and ambiguous dates. Preview conversion effects. Keep nulls distinct from zeros, censored values and outliers. | Leading zeros, blank fields and codes such as <0.1 survive ingestion. |
+| [NIH repository guidance](https://www.niddk.nih.gov/-/media/Files/Research-Funding/Data-Management-and-Sharing/RepositoryMetaDataStandardsExamples.pdf) emphasizes portable file formats and metadata for each data type. [Allotrope](https://purl.allotrope.org/ontologies/manifest) defines schemas for specific instrument data. | Start with portable tables. Require validated instrument-specific readers for proprietary binary files and nested vendor data. Export provenance alongside results. | Reject structures that cannot be represented without losing relationships. |
+| [Scikit-learn's validation guide](https://scikit-learn.org/stable/modules/cross_validation.html) explains dependence within groups. [Its leakage guide](https://scikit-learn.org/stable/common_pitfalls.html) distinguishes training from testing. | Hold out entire labs or sample groups and report baseline error. Avoid interpreting association as causation. | A group never occurs on both sides of a split. No evaluation when evidence is insufficient. |
+
+## Order of implementation
+
+1. Establish local, browser-scoped documents in the Next.js workspace. Provide a realistic synthetic example with repeated measurements, inconsistent headers and distinct lab effects. Keep the existing hosted service isolated for migration.
+2. Stage multiple inputs. Let analysts rename fields, check the inferred mapping and explicitly rescale compatible measurements. Show unmatched keys, collisions and final row counts before committing the batch. Version every decision.
+3. Provide guided operations with a preview, approval, history, restore and export. Keep the underlying original immutable. Let natural-language requests select the same bounded operations. Route optional remote planning through a server-owned model credential.
+4. Recommend a plot based on the selected variables, with manual overrides. Compute summaries from the plotted data. Label missing observations and uncertainty. Add interactive comparisons, local regression and a seeded simulation. Export reusable data and model evidence.
+5. Before shared lab deployment, verify account migration, database isolation, private artifact handling, worker capacity, quotas and restart recovery against staging. Expand formats only with reference files and expected outputs from the relevant labs.
+
+
+## What works in this build
+
+### Try the preloaded labs
+
+1. Select **Examples** beside the study title. North, West and East each have 28 synthetic observations. Open a lab to inspect its load scale and missing measurements, or open all three for the 84-row reference table.
+2. Choose **Combine the raw tables**. Compare the different sample ID spellings, then select the suggestion to multiply West's load by 0.001. Verify the preview has 84 rows and 8 fields before confirming.
+3. Look at **Quality** for nine missing strain readings. On **Model**, hold out an entire lab to test a strength prediction. On **Simulation**, resample by lab to see how few independent groups affect the result.
+4. Open a fresh example to start over. Edited copies remain under **Workflows** in this browser. Each lab is a generated table, so you need no uploads or model account.
+
+From the homepage, choose Try sample data to enter the combined workspace directly. For the dashboard, choose Get started and sign in, create a local account or continue as a guest, then choose All three labs. The combined study contains 84 synthetic observations across three materials labs. The example deliberately mixes N and kN, sample ID spellings and missing strain readings. The three source names illustrate formats, and the example is generated in memory. Test actual files through Import.
+
+| Task | How to use it | Boundaries |
+| --- | --- | --- |
+| Import measurements | Select multiple CSV, TSV, delimited TXT, XLSX, flat JSON arrays, JSONL, NDJSON or Parquet files. Open Instrument headers to skip introductory rows. Review each worksheet. | UTF-8 text. CSV supports comma, tab, semicolon and pipe. Excel reads visible populated sheets and cached formula results. Keep the original file, including metadata, formatting, hidden sheets and formula definitions. No native proprietary binary, image, XML, old XLS or arbitrary nested format support. |
+| Stack tables | Map synonymous headers to one name. Review suggested proportional conversions for matching names with units in brackets or parentheses. Confirm before adding the batch. | Supported families include force, pressure, length, time and mass. Unit symbols are case-sensitive. Do not assume a shared name implies the same calibration, test conditions or measurement protocol. Offset conversions and units stored per row require separate preparation. |
+| Join metadata | Choose Add files, supply one metadata table and choose Lookup. Pick the shared ID. Check unmatched and unused counts. | Exact text matches. Keeps all left records, requires a unique nonempty right ID. Repeated metadata joins need a future lineage extension. Keep leading zeros as text, especially in Excel. |
+| Clean | Open the assistant. Try “Fill blanks in Strain (%) with 0” on the synthetic example, inspect the proposed changes, then discard. Use the operation picker for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
+| Explore | Choose x, measure and group. Compare scatter, line, mean by category and histogram. Download the plot as SVG. | The automatic chart is a heuristic using field types. Pooled and within-group correlations describe linear association. Averages can conceal uneven sample counts. A line connects sorted values and cannot establish causal effects. |
+| Model | Choose one numeric predictor and target. Compare linear regression and random forest using the same grouping field. Export predictions and results. | Last 20% of distinct groups by first occurrence, rounded up, form a single holdout. With no group, split rows in input order. Missing or invalid pairs and missing group labels are excluded. Maximum 5,000 training rows for the forest. These are exploratory comparisons. |
+| Simulate | Choose the measure and independent resampling unit. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example labs are too few for reliable inference. |
+| Export | CSV, TSV, XLSX, JSON, Parquet or full audit JSON. Exported tables include the source name and record ordinal. | Tabular values are kept as text for fidelity. Parquet exports use string columns. CSV and TSV guard formula-like strings. An audit includes source tables and history and should be handled as sensitive. Audit JSON is an inspection artifact, not a restorable backup. |
+| Save and restore | Name a document, reopen from the folder, restore an older table version, or duplicate the workflow. | IndexedDB in the current browser profile. No remote synchronization. Chart controls and model outputs are ephemeral. Export analytical results before switching views. |
+
+### Local accounts
+
+The hosted UI uses browser-local usernames. Each account has its own IndexedDB database of encrypted workflow records. A password-derived key unlocks them for this tab for up to eight hours. Sign out in each open tab when done. Favorites use document IDs in browser storage. Guest workflows remain unencrypted and accessible to anyone using the same browser profile, including records from the earlier release.
+
+Clearing site data removes profiles and documents. There is no password recovery or cross-device sync. This is not a server-side identity service or an authorization boundary for hosted data. The standalone offline build opens the studio directly.
+
+### Run and operate
+
+Use Node 22 or later and the root package manager version. From a clean checkout run `pnpm install --frozen-lockfile`, `pnpm --filter web test` and `pnpm --filter web dev`. The new workspace needs no service account. Run type checking, lint and a production build before release. The legacy OpenRouter interface is preserved at /legacy, using the existing control plane. No legacy account or dataset migration has run.
+
+The standalone Numa-Lab.html artifact is a local build with embedded dependencies. Open in a modern browser. Its storage may be isolated by file path and browser policy. It runs without remote AI. Never treat the browser as an archival store or access control boundary.
+
+Local limits apply before hosting. Select up to 16 files totaling 12 MB per batch. The combined table is limited to 30,000 rows and 500,000 cells. A single source supports 120 fields. XLSX and Parquet have additional expansion checks. Large version histories can consume browser quota. This release assumes trusted, non-sensitive inputs in a private browser profile. Avoid simultaneous edits from multiple tabs.
+
+### Optional hosted planner
+
+Configure the web environment from apps/web/.env.example. Enable email links and Google in Supabase and configure authorized redirects. Set the public URL and anonymous key at build time. Keep the OpenAI credential and comma-separated Supabase user ID allowlist on the server. Optionally configure the Langfuse keys and base URL. Never use a privileged key as a public browser variable.
+
+The local prompt parser recognizes a bounded vocabulary. The remote planner sends the instruction and field names to a direct OpenAI model via LangChain. A LangGraph workflow proposes and validates a single action. The same local preview and approval path applies. A clarification asks the user to refine the text. Langfuse instrumentation records a planner span and action category when enabled. No table rows are supplied by the planner code. The user can still type sensitive content into the prompt.
+
+The cloud path remains unverified against live credentials. Before wider use, test sign-in and revocation, approved and denied requests, malformed responses, network timeouts, prompt injection in field names and trace redaction. The current limiter is per process. Install a shared rate limiter and operator budget cap before enabling broad access. Supabase login authorizes cloud planning only. It is independent from local profiles.
+
+## Next delivery milestones
+
+### A. Validate real laboratory inputs
+
+Collect anonymized reference exports from at least three participating materials or analytical testing labs. For each, document the instrument, software version, encoding, locale, header convention, record grain, sample key, test conditions, units and known exceptions. Ask the analyst for a trusted reference table and expected aggregate results. Record explicit permission and retention terms before using customer data for testing.
+
+Prioritize new readers by recurring export volume and manual correction time. Start with locale-specific decimal and date handling, wide-to-long reshaping, multi-block sheets, unit columns, qualified readings and a sidecar metadata table. For each reader, require original byte hashes, parser version, source location and a report of rejected records. Never silently combine non-equivalent measurements. Gate vendor adapters on fixtures and documented semantics.
+
+### B. Move shared work into the existing service architecture
+
+1. Verify production topology, backup and recovery. Reconcile the combined container startup with the separate-worker design. Create additive migrations for identities, workspaces, memberships, sources, source revisions, mapping decisions, plan revisions, approvals, artifacts, runs and events.
+2. Link legacy users through authenticated proof of control. Keep unresolved records private. Backfill an immutable source version for each verified upload. Compare per-owner counts and checksums before retiring old identity paths.
+3. Send larger files to private object storage with checksummed multipart uploads. Dispatch profiling with a transactional outbox. Normalize in isolated workers, reconcile stuck jobs and page actual rows to the grid. Test cancellation, retry and quota exhaustion.
+4. Compile browser recipes to the worker's typed operation contract. Reconcile exact duplicate semantics, null versus empty text and stable order. Add golden fixtures so local and hosted results agree. Bind approvals to input hashes, recipe and engine versions. Repeated approval requests must publish once.
+5. Add resumable LangGraph checkpoints for clarification, preview and approval. Keep ownership and revision validation in the API. Each checkpoint references a version and job ID. Add deletion and expiry rules for traces, files, drafts and checkpoints.
+
+### C. Extend analysis and explanations
+
+Add robust summaries, box plots with individual measurements, confidence bands, residual plots and faceting by lab. Show unit, sample count and omitted records on every view. Generate a short fact table locally. Let the assistant verbalize only computed facts linked to their source rows. Block unsupported claims about causes. Compare results pooled and by laboratory.
+
+Add multivariable scikit-learn pipelines, grouped cross-validation, chronological backtesting, a held-out external lab and fit-on-training-only preprocessing. Save split membership, feature definitions, seeds, transforms and scoring metrics. Add scenario simulation only when the underlying assumptions, parameters, units and reference outputs have been agreed with domain experts. Keep fitted predictions separate from measured observations.
+
+### D. Release gates
+
+- Each supported fixture yields the expected row count, key matches, units, missing markers and summary statistics. Unknown schemas fail with a usable recovery path.
+- A reviewer can reconstruct one plotted value from the original source and every approved transformation. Restoring an older version preserves lineage.
+- At least four of five pilot analysts complete the reference import, review a merge and export the correct result without assistance. Track time to first useful table and number of corrections.
+- Evaluate the cloud planner on 40 synthetic cases across clear requests, ambiguity and unsupported operations. Measure valid execution, correct clarifications, cost and latency. Block releases that execute unapproved actions or leak marker strings into telemetry.
+- Test cross-account access, stale approval, concurrent edits, failed publication, expired downloads and worker restart. Roll out by cohort with independent switches for ingestion, cloud planning and monitoring. Preserve read access and exports if new writes are paused.

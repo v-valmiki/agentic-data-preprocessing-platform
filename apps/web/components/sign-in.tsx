@@ -13,7 +13,7 @@ export function SignIn() {
     setPending(true);
     setError(null);
     try {
-      const authorizationUrl = await beginOpenRouterAuth("/workspace");
+      const authorizationUrl = await beginOpenRouterAuth("/legacy/workspace");
       window.location.assign(authorizationUrl);
     } catch {
       setPending(false);

@@ -1,0 +1,549 @@
+"use client";
+import { useState, useEffect } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  LockKeyhole,
+  UserRound,
+  LogOut,
+  Search,
+  Plus,
+  FlaskConical,
+  Star,
+  Copy,
+  Trash2,
+  Monitor,
+  FileSpreadsheet,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+import { active, signIn, logout, guest, type Account } from "@/lib/accounts";
+import { recent, persist } from "@/lib/files";
+import { demo, type Book } from "@/lib/lab";
+import { Importer } from "./importer";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import "@/app/studio.css";
+import "@/app/portal.css";
+
+const Studio = dynamic(() => import("./studio"), { ssr: false });
+const labs = ["North", "West", "East"];
+const palette = ["#80aaff", "#56dac8", "#ffb677"];
+const observations = demo().versions[0].rows;
+function Brand() {
+  return (
+    <Link
+      href="/"
+      className="brand"
+      aria-label="Numa home"
+      style={{ color: "inherit", textDecoration: "none" }}
+    >
+      <span className="logo" />
+      Numa
+    </Link>
+  );
+}
+function Plot({ lab = -1 }: { lab?: number }) {
+  return (
+    <svg viewBox="0 0 450 214" className="mini" aria-hidden="true">
+      {[20, 62, 104, 146, 188].map((y) => (
+        <path
+          key={y}
+          d={"M10 " + y + " H440"}
+          stroke="currentColor"
+          opacity=".16"
+          strokeDasharray="4 5"
+        />
+      ))}
+      {labs.map((name, i) =>
+        lab === -1 || i === lab ? (
+          <g key={name} fill={palette[i]}>
+            {observations
+              .filter((r) => r.Lab === name)
+              .map((r, j) => (
+                <circle
+                  key={j}
+                  cx={16 + j * 15.45}
+                  cy={195 - (Number(r["Strength (MPa)"]) - 24) * 6.5}
+                  r={lab === -1 ? 4 : 5.8}
+                />
+              ))}
+          </g>
+        ) : null,
+      )}
+    </svg>
+  );
+}
+function destination(path: string) {
+  const doc = new URLSearchParams(location.search).get("document");
+  return doc && /^[a-zA-Z0-9-]{1,64}$/.test(doc)
+    ? path + "?document=" + encodeURIComponent(doc)
+    : path;
+}
+function Login() {
+  const [create, mode] = useState(false),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [visible, reveal] = useState(false);
+  return (
+    <main className="entry">
+      <section className="story">
+        <Brand />
+        <div className="intro">
+          <h1>
+            Three labs.
+            <br />
+            <span>One clear view.</span>
+          </h1>
+          <p>
+            Bring measurements together, check what changed and explore the
+            results with Numa.
+          </p>
+          <div className="specimen">
+            <div className="pair">
+              <b>Material strength</b>
+              <small>84 readings</small>
+            </div>
+            <Plot />
+            <div className="legend">
+              {labs.map((l, i) => (
+                <small key={l}>
+                  <i style={{ background: palette[i] }} />
+                  {l}
+                </small>
+              ))}
+            </div>
+          </div>
+        </div>
+        <small>Synthetic example · Strength (MPa) by load (kN)</small>
+      </section>
+      <section className="access">
+        <div>
+          <Brand />
+          <h1>{create ? "Create an account" : "Sign in to Numa"}</h1>
+          <p>
+            {create
+              ? "Keep workflows separate with a local account."
+              : "Open your saved lab workflows in this browser."}
+          </p>
+          <form
+            key={String(create)}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              wait(true);
+              fail("");
+              try {
+                await signIn(
+                  String(data.get("username")),
+                  String(data.get("password")),
+                  create,
+                );
+                location.replace(destination("/dashboard"));
+              } catch (e) {
+                fail(e instanceof Error ? e.message : "Sign-in failed");
+                wait(false);
+              }
+            }}
+          >
+            <label>
+              Username
+              <div className="field">
+                <UserRound size={17} />
+                <input
+                  required
+                  name="username"
+                  autoComplete="username"
+                  maxLength={40}
+                  placeholder="Username"
+                  aria-label="Username"
+                />
+              </div>
+            </label>
+            <label>
+              Password
+              <div className="field">
+                <LockKeyhole size={17} />
+                <input
+                  required
+                  name="password"
+                  minLength={create ? 10 : 1}
+                  type={visible ? "text" : "password"}
+                  autoComplete={create ? "new-password" : "current-password"}
+                  aria-label="Password"
+                  placeholder={
+                    create ? "At least 10 characters" : "Your password"
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => reveal(!visible)}
+                >
+                  {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </label>
+            {create && (
+              <small>
+                There’s no password reset or cloud backup. Keep your password
+                and export your work before clearing browser data.
+              </small>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <button className="primary cta" disabled={busy}>
+              {busy ? "Opening…" : create ? "Create account" : "Sign in"}{" "}
+              <ArrowRight size={17} />
+            </button>
+          </form>
+          <button
+            className="switch"
+            disabled={busy}
+            onClick={() => {
+              mode(!create);
+              reveal(false);
+              fail("");
+            }}
+          >
+            {create ? "Already registered? Sign in" : "Create a local account"}
+          </button>
+          <div className="or">or</div>
+          <button
+            className="cta guest"
+            disabled={busy}
+            onClick={() => {
+              try {
+                guest();
+                location.replace(destination("/dashboard"));
+              } catch {
+                fail("Enable browser storage to continue.");
+              }
+            }}
+          >
+            <FlaskConical size={16} />
+            Continue as guest
+          </button>
+          <small className="notice">
+            Guest mode includes the sample labs and any workflows saved here
+            before sign-in was added.
+          </small>
+        </div>
+      </section>
+    </main>
+  );
+}
+function Dashboard({ account }: { account: Account }) {
+  const [items, list] = useState<Book[]>([]),
+    [query, search] = useState(""),
+    [stars, star] = useState<string[]>([]),
+    [only, filter] = useState(false),
+    [error, fail] = useState(""),
+    [loading, wait] = useState(true),
+    [importing, open] = useState(false);
+  const storage = "numa-favorites-" + account.id;
+  useEffect(() => {
+    recent(account)
+      .then((books) => {
+        list(books);
+        star(JSON.parse(localStorage.getItem(storage) || "[]"));
+      })
+      .catch(() => fail("Could not open browser storage."))
+      .finally(() => wait(false));
+  }, [account, storage]);
+  const visible = items.filter(
+    (b) =>
+      (!only || stars.includes(b.id)) &&
+      b.title.toLowerCase().includes(query.toLowerCase()),
+  );
+  async function write(b: Book, remove = false, launch = false) {
+    try {
+      await persist(b, remove, account);
+      if (launch) {
+        location.href = "/workspace?document=" + b.id;
+        return;
+      }
+      list(await recent(account));
+    } catch {
+      open(false);
+      fail("Could not save this change. Check your browser storage.");
+    }
+  }
+  return (
+    <div className="hub">
+      <header>
+        <Brand />
+        <span className="spacer" />
+        <span className="person">{account.name}</span>
+        <button
+          onClick={() => {
+            logout();
+            location.replace("/");
+          }}
+        >
+          <LogOut size={16} />
+          Sign out
+        </button>
+      </header>
+      <main>
+        <div className="pair lead">
+          <div>
+            <h1>Your workflows</h1>
+            <p>
+              <Monitor size={15} />
+              {account.key
+                ? "Saved in your account on this browser"
+                : "Guest workflows are shared in this browser"}
+            </p>
+          </div>
+          <button className="primary" onClick={() => open(true)}>
+            <Plus size={17} />
+            New workflow
+          </button>
+        </div>
+        <section>
+          <div className="pair">
+            <h2>Explore sample labs</h2>
+            <a href="/workspace?practice=1">
+              Practice merging <ArrowUpRight size={15} />
+            </a>
+          </div>
+          <div className="templates">
+            {["All three labs", "North lab", "West lab", "East lab"].map(
+              (name, i) => (
+                <a
+                  key={name}
+                  href={
+                    "/workspace?document=example" + (i ? "-" + labs[i - 1] : "")
+                  }
+                >
+                  <Plot lab={i - 1} />
+                  <div>
+                    <b>{name}</b>
+                    <small>
+                      {
+                        [
+                          "84 rows · Combined",
+                          "28 rows · CSV",
+                          "28 rows · Excel",
+                          "28 rows · TSV",
+                        ][i]
+                      }
+                    </small>
+                    <ArrowUpRight size={17} />
+                  </div>
+                </a>
+              ),
+            )}
+          </div>
+          <div className="shortcuts">
+            <small>Try a sample analysis</small>
+            {["Quality", "Model", "Simulation"].map((t) => (
+              <a key={t} href={"/workspace?view=" + t}>
+                {t}
+                <ArrowRight size={13} />
+              </a>
+            ))}
+          </div>
+        </section>
+        <section className="recents">
+          <div className="pair">
+            <h2>Recent workflows</h2>
+            <span className="spacer" />
+            <button aria-pressed={only} onClick={() => filter(!only)}>
+              <Star size={16} fill={only ? "currentColor" : "none"} />
+              Favorites
+            </button>
+            <div className="field">
+              <Search size={16} />
+              <input
+                aria-label="Search workflows"
+                placeholder="Search workflows"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </div>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {!visible.length ? (
+            <div className="zero">
+              <FileSpreadsheet size={26} />
+              <h3>
+                {loading
+                  ? "Opening workflows…"
+                  : items.length
+                    ? "No matching workflows"
+                    : "Start your first workflow"}
+              </h3>
+              <p>
+                {items.length
+                  ? "Change your search or favorites filter."
+                  : "Import files or edit a sample to save it here."}
+              </p>
+            </div>
+          ) : (
+            visible.map((b) => {
+              const favorite = stars.includes(b.id);
+              return (
+                <div className="bookline" key={b.id}>
+                  <button
+                    title={favorite ? "Remove favorite" : "Add favorite"}
+                    onClick={() => {
+                      const next = favorite
+                        ? stars.filter((id) => id !== b.id)
+                        : [...stars, b.id];
+                      localStorage.setItem(storage, JSON.stringify(next));
+                      star(next);
+                    }}
+                  >
+                    <Star size={16} fill={favorite ? "#ffb677" : "none"} />
+                  </button>
+                  <a href={"/workspace?document=" + b.id}>
+                    <b>{b.title}</b>
+                    <small>
+                      {b.versions.at(-1)?.rows.length} rows · v
+                      {b.versions.length}
+                    </small>
+                  </a>
+                  <small>{new Date(b.updated).toLocaleString()}</small>
+                  <button
+                    title="Duplicate"
+                    onClick={() =>
+                      write({
+                        ...b,
+                        id: crypto.randomUUID(),
+                        title: b.title + " copy",
+                        updated: Date.now(),
+                      })
+                    }
+                  >
+                    <Copy size={16} />
+                  </button>
+                  <button
+                    title="Delete"
+                    onClick={() => {
+                      if (
+                        confirm("Delete " + b.title + " and all its versions?")
+                      )
+                        write(b, true);
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </section>
+      </main>
+      {importing && (
+        <Importer
+          existing={[]}
+          close={() => open(false)}
+          commit={(sources, rows, recipe) => {
+            open(false);
+            const now = Date.now();
+            write(
+              {
+                id: crypto.randomUUID(),
+                title:
+                  sources[0].name.split(".")[0] +
+                  (sources.length > 1 ? " collection" : ""),
+                sources,
+                versions: [
+                  {
+                    title: "Imported " + sources.length + " sources",
+                    at: now,
+                    recipe,
+                    rows,
+                  },
+                ],
+                updated: now,
+              },
+              false,
+              true,
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}
+export default function Portal({
+  screen,
+}: {
+  screen: "entry" | "dashboard" | "workspace";
+}) {
+  const [account, set] = useState<Account | null | undefined>();
+  useEffect(() => {
+    let enabled = true,
+      timeout: number | undefined;
+    const verify = async () => {
+      const params = new URLSearchParams(location.search);
+      let a = await active();
+      if (!enabled) return;
+      if (
+        !a &&
+        screen === "workspace" &&
+        params.get("sample") === "1" &&
+        params.get("document") === "example"
+      ) {
+        try {
+          guest();
+          a = await active();
+        } catch {
+          // Fall through to the sign-in page when session storage is blocked.
+        }
+      }
+      if (!enabled) return;
+      if (!a && screen !== "entry") {
+        location.replace(destination("/sign-in"));
+        return;
+      }
+      if (a && screen === "entry") {
+        location.replace(destination("/dashboard"));
+        return;
+      }
+      if (
+        a &&
+        screen === "dashboard" &&
+        new URLSearchParams(location.search).has("document")
+      ) {
+        location.replace(destination("/workspace"));
+        return;
+      }
+      set(a);
+      if (a) {
+        clearTimeout(timeout);
+        timeout = window.setTimeout(
+          () => {
+            logout();
+            location.replace("/");
+          },
+          Math.max(0, a.expires - Date.now()),
+        );
+      }
+    };
+    verify();
+    const restore = (ev: PageTransitionEvent) => {
+      if (ev.persisted) location.reload();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      enabled = false;
+      clearTimeout(timeout);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [screen]);
+  if (account && screen === "workspace") return <Studio account={account} />;
+  return (
+    <div className="studio portal">
+      {account === undefined ? (
+        <div className="opening">Opening Numa…</div>
+      ) : account ? (
+        <Dashboard account={account} />
+      ) : (
+        <Login />
+      )}
+    </div>
+  );
+}

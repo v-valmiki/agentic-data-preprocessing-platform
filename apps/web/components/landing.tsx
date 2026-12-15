@@ -1,47 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  ArrowDown,
-  FlaskConical,
-  Braces,
-  FileSpreadsheet,
-  FileText,
-  Table2,
-  FileJson,
-  Database,
-  Plus,
-  Check,
-  Layers3,
-} from "lucide-react";
 import { active } from "@/lib/accounts";
-import { demo } from "@/lib/lab";
-import DataBlocks from "./data-blocks";
+import { exampleSources } from "@/lib/lab";
+import CharacterPile, { shapes, type Pile, type Shape } from "./character-pile";
+import DigitField from "./digit-field";
+import LabBench from "./lab-bench";
 
-const formats = [
-  ["CSV", Table2],
-  ["TSV", FileText],
-  ["XLSX", FileSpreadsheet],
-  ["JSON", Braces],
-  ["JSONL", FileJson],
-  ["Parquet", Database],
-] as const;
-const steps = [
-  [
-    "Bring files together",
-    "Stack readings from multiple instruments or match metadata to measurements by sample ID. Keep the source of every row.",
-  ],
-  [
-    "Review changes",
-    "Align column names and convert compatible units. Inspect the affected records before you apply a change.",
-  ],
-  [
-    "Explore the results",
-    "Compare labs on one chart, test a model on held-out groups or run a bootstrap simulation. Export the results when you’re ready.",
-  ],
-];
+const formats = ["CSV", "TSV", "XLSX", "JSON", "JSONL", "Parquet"];
+const sources = exampleSources();
+const study = "/workspace?document=example&sample=1";
 const faq = [
   [
     "Can I try Numa without an account?",
@@ -60,9 +28,6 @@ const faq = [
     "Yes. Open History in your workspace to restore an earlier table. Numa saves the restored result as another version, so you can still return to your later work.",
   ],
 ];
-const labs = ["North", "West", "East"];
-const tones = ["#7aa9ff", "#59d9c6", "#ffb275"];
-const example = demo();
 function Brand() {
   return (
     <Link className="wordmark" href="/" aria-label="Numa home">
@@ -71,102 +36,69 @@ function Brand() {
     </Link>
   );
 }
-function Study({ step }: { step: number }) {
+function Choice({
+  label,
+  options,
+  value,
+  pick,
+}: {
+  label: string;
+  options: readonly string[];
+  value: string;
+  pick: (option: string) => void;
+}) {
   return (
-    <div className="study" key={step}>
-      <div className="studyTitle">
-        <Layers3 size={17} /> Material strength study <small>Sample data</small>
-      </div>
-      {step === 0 ? (
-        <div className="fileFlow">
-          {example.sources.map((s, i) => (
-            <div key={i}>
-              <FileSpreadsheet size={18} color={tones[i]} />
-              <b>{s.name}</b>
-              <span>28 rows</span>
-            </div>
-          ))}
-          <div className="unified">
-            <ArrowDown size={18} />
-            Combined table<span>84 rows</span>
-          </div>
-        </div>
-      ) : step === 1 ? (
-        <div className="conversion">
-          <div className="fix">
-            <Check size={16} />
-            West · Convert N to kN
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Sample ID</th>
-                <th>Load (N)</th>
-                <th>Load (kN)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {example.sources[1].rows.slice(0, 5).map((r, i) => (
-                <tr key={i}>
-                  <td>{r.Sample_ID}</td>
-                  <td>{r["Load (N)"]}</td>
-                  <td>{example.versions[0].rows[i + 28]["Load (kN)"]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="trend">
-          <p>Strength (MPa)</p>
-          <svg
-            viewBox="0 0 440 205"
-            role="img"
-            aria-label="Synthetic material strength increases with load across all three labs"
-          >
-            {[10, 55, 100, 145, 190].map((y) => (
-              <path
-                key={y}
-                d={"M5 " + y + "H436"}
-                stroke="#283549"
-                strokeDasharray="3 4"
-              />
-            ))}
-            {example.versions[0].rows.map((r, i) => (
-              <circle
-                key={i}
-                cx={9 + (i % 28) * 15.5}
-                cy={193 - (Number(r["Strength (MPa)"]) - 24) * 6.5}
-                r={3.7}
-                fill={tones[Math.floor(i / 28)]}
-              />
-            ))}
-          </svg>
-          <div>
-            {labs.map((n, i) => (
-              <span key={n} style={{ color: tones[i] }}>
-                ● {n}
-              </span>
-            ))}
-            <b>Load (kN)</b>
-          </div>
-        </div>
-      )}
+    <div className="choice" role="group" aria-label={label}>
+      <span aria-hidden="true">{label}</span>
+      {options.map((name) => (
+        <button
+          key={name}
+          aria-pressed={value === name}
+          onClick={() => pick(name)}
+        >
+          {name}
+        </button>
+      ))}
     </div>
   );
 }
 export default function Landing() {
-  const [step, setStep] = useState(0),
-    [signed, setSigned] = useState(false);
+  const [signed, setSigned] = useState(false),
+    [shape, setShape] = useState<Shape>("Messy"),
+    [moving, setMoving] = useState(true);
+  const pile = useRef<Pile | null>(null),
+    opening = useRef(0);
   useEffect(() => {
     const check = () => active().then((account) => setSigned(!!account));
     check();
     window.addEventListener("pageshow", check);
     return () => window.removeEventListener("pageshow", check);
   }, []);
+  const arrange = useCallback((next: Shape) => {
+    window.clearTimeout(opening.current);
+    setShape(next);
+    pile.current?.arrange(next);
+  }, []);
+  // The files rain in, then tour the shapes until someone takes over.
+  const ready = useCallback(
+    (made: Pile) => {
+      pile.current = made;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (still) setMoving(false);
+      window.clearTimeout(opening.current);
+      const tour = (i: number) => {
+        arrange(shapes[i % shapes.length]);
+        if (!still) opening.current = window.setTimeout(() => tour(i + 1), 8000);
+      };
+      opening.current = window.setTimeout(() => tour(0), still ? 0 : 2600);
+    },
+    [arrange],
+  );
+  useEffect(() => () => window.clearTimeout(opening.current), []);
   const path = signed ? "/dashboard" : "/sign-in";
   return (
     <div className="landing">
+      <DigitField moving={moving} />
       <header className="cap">
         <div className="wrap">
           <Brand />
@@ -175,23 +107,20 @@ export default function Landing() {
             <a href="#formats">File formats</a>
             <a href="#faq">FAQ</a>
           </nav>
-          <Link className="enter" href={path}>
-            {signed ? "Dashboard" : "Sign in"} <ArrowUpRight size={16} />
+          <Link className="plain" href={path}>
+            {signed ? "Dashboard" : "Sign in"}
           </Link>
         </div>
       </header>
       <main>
-        <div className="introZone">
-          <section className="wrap opening" aria-labelledby="landingTitle">
-            <div className="pitch">
-              <div className="kicker">
-                <i />
-                Lab data workspace
-              </div>
+        <section className="hero" aria-labelledby="landingTitle">
+          <div className="stage">
+            <CharacterPile sources={sources} ready={ready} />
+            <div className="wrap pitch">
               <h1 id="landingTitle">
-                Many files.
+                <span data-on={shape === "Messy"}>Many files.</span>
                 <br />
-                <span>One dataset.</span>
+                <span data-on={shape !== "Messy"}>One dataset.</span>
               </h1>
               <p>
                 Combine files from different labs, standardize units, and
@@ -200,81 +129,83 @@ export default function Landing() {
               <div className="actions">
                 <Link className="start" href={path}>
                   {signed ? "Open dashboard" : "Get started"}
-                  <ArrowRight size={18} />
                 </Link>
-                <Link href="/workspace?document=example&sample=1">
-                  <FlaskConical size={17} />
-                  Try sample data
-                </Link>
+                <Link href={study}>Try sample data</Link>
               </div>
             </div>
-            <DataBlocks />
-          </section>
-        </div>
-        <section
-          className="formats"
-          id="formats"
-          aria-label="Supported file formats"
-        >
-          <div className="wrap">
-            <span>File formats</span>
-            <div>
-              {formats.map(([name, Icon]) => (
-                <b key={name}>
-                  <Icon size={21} strokeWidth={1.5} />
-                  {name}
-                </b>
-              ))}
+          </div>
+          <div className="shelf" id="formats">
+            <div className="wrap">
+              <div
+                className="toss"
+                role="group"
+                aria-label="Supported file formats"
+              >
+                <span>toss in a</span>
+                {formats.map((name) => (
+                  <button
+                    key={name}
+                    disabled={!moving}
+                    onClick={(e) => {
+                      const box = e.currentTarget.getBoundingClientRect();
+                      pile.current?.toss(
+                        "." + name.toLowerCase(),
+                        box.left + box.width / 2,
+                      );
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <Choice
+                label="shape"
+                options={["Messy", ...shapes]}
+                value={shape}
+                pick={(next) => arrange(next as Shape)}
+              />
+              <Choice
+                label="motion"
+                options={["Off", "On"]}
+                value={moving ? "On" : "Off"}
+                pick={(next) => {
+                  window.clearTimeout(opening.current);
+                  setMoving(next === "On");
+                  pile.current?.move(next === "On");
+                }}
+              />
             </div>
           </div>
         </section>
         <section className="wrap walkthrough" id="workflow">
-          <div className="kicker">
-            <i />
-            How it works
-          </div>
-          <h2>From raw files to results.</h2>
-          <div className="walkbody">
-            <div className="steps">
-              {steps.map(([name, desc], i) => (
-                <button
-                  aria-pressed={step === i}
-                  onClick={() => setStep(i)}
-                  key={name}
-                >
-                  <span>0{i + 1}</span>
-                  <div>
-                    <strong>{name}</strong>
-                    {step === i && <p>{desc}</p>}
-                  </div>
-                  <ArrowUpRight size={19} />
-                </button>
+          <h2>Three labs walk into a spreadsheet.</h2>
+          <p className="lead">
+            They ran the same test, but one of them wrote down a different unit.
+            Go ahead and sort it out.
+          </p>
+          <LabBench open={study} />
+        </section>
+        <section id="faq" className="faq">
+          <div className="wrap">
+            <h2>Fair questions</h2>
+            <div>
+              {faq.map(([q, a]) => (
+                <details key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
               ))}
             </div>
-            <Study step={step} />
-          </div>
-        </section>
-        <section id="faq" className="wrap faq">
-          <h2>Questions</h2>
-          <div>
-            {faq.map(([q, a]) => (
-              <details key={q}>
-                <summary>
-                  {q}
-                  <Plus size={19} />
-                </summary>
-                <p>{a}</p>
-              </details>
-            ))}
           </div>
         </section>
       </main>
-      <footer className="wrap">
-        <Brand />
-        <Link href={path}>
-          {signed ? "Open dashboard" : "Sign in to Numa"}{" "}
-          <ArrowRight size={16} />
-        </Link>
+      <footer>
+        <div className="wrap">
+          <Brand />
+          <Link className="plain" href={path}>
+            {signed ? "Open dashboard" : "Sign in to Numa"}
+          </Link>
+        </div>
       </footer>
     </div>
   );

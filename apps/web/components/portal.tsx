@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import { active, signIn, logout, guest, type Account } from "@/lib/accounts";
 import { recent, persist } from "@/lib/files";
-import { demo, type Book } from "@/lib/lab";
+import { num, type Book } from "@/lib/lab";
+import { a1c, cleanDemo, glucose, sites } from "@/lib/sample";
 import { Importer } from "./importer";
 import DigitField from "./digit-field";
 import dynamic from "next/dynamic";
@@ -33,9 +34,10 @@ import "@/app/studio.css";
 import "@/app/portal.css";
 
 const Studio = dynamic(() => import("./studio"), { ssr: false });
-const labs = ["North", "West", "East"];
 const palette = ["#7aa9ff", "#59d9c6", "#ffb275"];
-const observations = demo().versions[0].rows;
+const observations = cleanDemo()
+  .versions.at(-1)!
+  .rows.filter((r) => Number.isFinite(num(r[a1c])));
 function Brand() {
   return (
     <Link
@@ -61,16 +63,16 @@ function Plot({ lab = -1 }: { lab?: number }) {
           strokeDasharray="4 5"
         />
       ))}
-      {labs.map((name, i) =>
+      {sites.map((name, i) =>
         lab === -1 || i === lab ? (
           <g key={name} fill={palette[i]}>
             {observations
-              .filter((r) => r.Lab === name)
+              .filter((r) => r.Site === name)
               .map((r, j) => (
                 <rect
                   key={j}
-                  x={12 + j * 15.45}
-                  y={191 - (Number(r["Strength (MPa)"]) - 24) * 6.5}
+                  x={14 + ((num(r[glucose]) - 85) / 175) * 412}
+                  y={190 - ((num(r[a1c]) - 4) / 7) * 178}
                   width={lab === -1 ? 8 : 10}
                   height={lab === -1 ? 8 : 10}
                 />
@@ -113,7 +115,7 @@ function Login(motion: Moving) {
         <Brand />
         <div className="intro">
           <h1>
-            Three labs.
+            Three hospitals.
             <br />
             <span>One clear view.</span>
           </h1>
@@ -123,12 +125,12 @@ function Login(motion: Moving) {
           </p>
           <div className="specimen">
             <div className="pair">
-              <b>Material strength</b>
-              <small>84 readings</small>
+              <b>A1C by average glucose</b>
+              <small>{observations.length} results</small>
             </div>
             <Plot />
             <div className="legend">
-              {labs.map((l, i) => (
+              {sites.map((l, i) => (
                 <small key={l}>
                   <i style={{ background: palette[i] }} />
                   {l}
@@ -138,7 +140,7 @@ function Login(motion: Moving) {
           </div>
         </div>
         <div className="motion">
-          <small>Synthetic example · Strength (MPa) by load (kN)</small>
+          <small>Synthetic study, after cleaning</small>
           <Motion {...motion} />
         </div>
       </section>
@@ -249,7 +251,7 @@ function Login(motion: Moving) {
             Continue as guest
           </button>
           <small className="notice">
-            Guest mode includes the sample labs and any workflows saved here
+            Guest mode includes the sample study and any workflows saved here
             before sign-in was added.
           </small>
           <div className="motion">
@@ -330,13 +332,13 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
         </div>
         <section>
           <div className="pair">
-            <h2>Explore sample labs</h2>
+            <h2>Clean up a sample study</h2>
             <a href="/workspace?practice=1">
               Practice merging <ArrowUpRight size={15} />
             </a>
           </div>
           <div className="templates">
-            {["All three labs", "North lab", "West lab", "East lab"].map(
+            {["Three hospitals", "North", "West", "East"].map(
               (name, i) => (
                 <a
                   key={name}
@@ -346,7 +348,7 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
                     } as CSSProperties
                   }
                   href={
-                    "/workspace?document=example" + (i ? "-" + labs[i - 1] : "")
+                    "/workspace?document=example" + (i ? "-" + sites[i - 1] : "")
                   }
                 >
                   <Plot lab={i - 1} />
@@ -355,10 +357,10 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
                     <small>
                       {
                         [
-                          "84 rows · Combined",
+                          "89 rows · 5 faults to fix",
                           "28 rows · CSV",
                           "28 rows · Excel",
-                          "28 rows · TSV",
+                          "33 rows · TSV",
                         ][i]
                       }
                     </small>
@@ -369,9 +371,9 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
             )}
           </div>
           <div className="shortcuts">
-            <small>Try a sample analysis</small>
+            <small>Or start from the cleaned study</small>
             {["Quality", "Model", "Simulation"].map((t) => (
-              <a key={t} href={"/workspace?view=" + t}>
+              <a key={t} href={"/workspace?document=example-clean&view=" + t}>
                 {t}
                 <ArrowRight size={13} />
               </a>

@@ -19,7 +19,6 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  demo,
   columns,
   fmt,
   keys,
@@ -28,6 +27,8 @@ import {
   type Book,
   type Step,
 } from "@/lib/lab";
+import { cleanDemo, demo, sites } from "@/lib/sample";
+import { CaseFile } from "./case-file";
 import { errorMessage } from "@/lib/statistics";
 import { exportBook, recent, persist, saved } from "@/lib/files";
 import { logout, type Account } from "@/lib/accounts";
@@ -151,15 +152,17 @@ export default function Studio({ account }: { account?: Account }) {
     );
   }
   useEffect(() => {
+    // Read the address first, because load() rewrites it.
+    const params = new URLSearchParams(location.search);
     recent(account)
       .then((list) => {
         library(list);
-        const params = new URLSearchParams(location.search);
         const id = params.get("document");
         const b = list.find((d) => d.id === id);
         if (b) load(b);
+        else if (id === "example-clean") load(cleanDemo());
         else if (id?.startsWith("example-")) {
-          const index = ["North", "West", "East"].indexOf(id.slice(8));
+          const index = sites.indexOf(id.slice(8));
           if (index >= 0) load(demo(index));
         } else if (id && id !== "example" && account) {
           location.replace("/dashboard");
@@ -211,7 +214,7 @@ export default function Studio({ account }: { account?: Account }) {
     });
     set(defaults(next));
     open("");
-    show("Data");
+    show(base.study ? "Explore" : "Data");
   }
   function navigate(t: string) {
     if (t === "Model" && !profile.find((c) => c.name === config.x)?.numeric)
@@ -386,6 +389,17 @@ export default function Studio({ account }: { account?: Account }) {
               </button>
             ))}
           </div>
+          {book.study && (
+            <CaseFile
+              rows={rows}
+              review={(pending) => {
+                update({ ...book, pending });
+                chat(true);
+                if (window.innerWidth <= 840) window.scrollTo({ top: 0 });
+              }}
+              test={() => navigate("Model")}
+            />
+          )}
           {["Explore", "Model", "Simulation"].includes(tab) && (
             <Analysis
               key={
@@ -534,12 +548,13 @@ export default function Studio({ account }: { account?: Account }) {
                     id: crypto.randomUUID(),
                     title:
                       modal === "practice"
-                        ? "Three-lab practice"
+                        ? "Three-hospital practice"
                         : sources[0].name.split(".")[0] +
                           (sources.length > 1 ? " collection" : ""),
                     updated: 0,
                     sources: [],
                     versions: [],
+                    study: modal === "practice" ? "glucose" : undefined,
                   };
             revision("Imported " + sources.length + " sources", rows, recipe, {
               ...base,
@@ -559,7 +574,7 @@ export default function Studio({ account }: { account?: Account }) {
             <div className="flex">
               <h2>
                 {modal === "examples"
-                  ? "Try the three labs"
+                  ? "Try the three-hospital study"
                   : modal === "library"
                     ? "Your workflows"
                     : modal === "export"
@@ -573,14 +588,17 @@ export default function Studio({ account }: { account?: Account }) {
             {modal === "examples" && (
               <>
                 <p>
-                  Experiment with synthetic measurements. Each example opens a
-                  fresh copy. Your previous edits stay in Workflows on this
-                  device.
+                  Three hospitals sent synthetic glucose and A1C results that
+                  don’t line up. Each example opens a fresh copy. Your previous
+                  edits stay in Workflows on this device.
                 </p>
                 <button className="primary full" onClick={() => load(demo())}>
-                  Open all three labs · 84 rows
+                  Clean it up yourself · 89 rows
                 </button>
-                <h3>Explore one lab</h3>
+                <button className="full" onClick={() => load(cleanDemo())}>
+                  Skip to the cleaned study · 84 rows
+                </button>
+                <h3>Open one hospital’s file</h3>
                 {sample.sources.map((s, i) => (
                   <button
                     className="suggest"
@@ -589,13 +607,15 @@ export default function Studio({ account }: { account?: Account }) {
                   >
                     <FileSpreadsheet size={16} />
                     {s.name}
-                    <small>28 rows · {i === 1 ? "N" : "kN"}</small>
+                    <small>
+                      {s.rows.length} rows · {i === 1 ? "mmol/L" : "mg/dL"}
+                    </small>
                   </button>
                 ))}
                 <h3>Practice merging files</h3>
                 <p>
-                  Align the sample IDs and convert West’s load readings from
-                  newtons to kilonewtons.
+                  Align the sample IDs and convert West’s glucose readings from
+                  mmol/L to mg/dL.
                 </p>
                 <button className="suggest" onClick={() => open("practice")}>
                   Combine the raw tables <Layers3 size={16} />

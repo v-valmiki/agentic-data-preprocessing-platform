@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { num, type Source } from "@/lib/lab";
+import { a1c, glucoseWest } from "@/lib/sample";
+import { glucoseFactor } from "@/lib/units";
 
 // Every character belongs to one sample file and one of its records. Loose, it
 // lies in that file's heap. Arranged, it helps draw one of these shapes.
@@ -34,8 +36,8 @@ type Particle = Loose & {
   seed: number;
   delay: number;
   // Its record's place in the sample data, for the plots.
-  load: number;
-  strength: number;
+  sugar: number;
+  result: number;
   bin: number;
   rank: number;
   fit: number;
@@ -103,17 +105,18 @@ function createPile(canvas: HTMLCanvasElement, sources: Source[]) {
 
   const particles: Particle[] = [];
   files.forEach((file, lab) => {
-    const loadName = sources[lab].headers.find((h) => h.startsWith("Load"))!;
+    const unit = sources[lab].headers.find((h) => h.startsWith("Glucose"))!;
+    // A code such as -999 still rains down as text but is never plotted.
+    const readings = sources[lab].rows.filter((r) => num(r[a1c]) > 0);
     const stacked = Array<number>(8).fill(0);
     for (let i = 0; i < cells * cells * 3; i++) {
       const index = particles.length;
       const row =
-        sources[lab].rows[
-          Math.floor((i * sources[lab].rows.length) / (cells * cells * 3))
-        ];
-      const load = num(row[loadName]) / (loadName.endsWith("(N)") ? 1000 : 1);
-      const strength = num(row["Strength (MPa)"]);
-      const bin = clamp(Math.floor((strength - 22) / 4.2), 0, 7);
+        readings[Math.floor((i * readings.length) / (cells * cells * 3))];
+      const sugar =
+        num(row[unit]) * (unit === glucoseWest ? glucoseFactor : 1);
+      const result = num(row[a1c]);
+      const bin = clamp(Math.floor((result - 4.6) / 0.75), 0, 7);
       particles.push({
         index,
         lab,
@@ -131,8 +134,8 @@ function createPile(canvas: HTMLCanvasElement, sources: Source[]) {
         vy: 0,
         fit: 0,
         flat: false,
-        load,
-        strength,
+        sugar,
+        result,
         bin,
         rank: stacked[bin]++,
         tx: 0,
@@ -266,8 +269,8 @@ function createPile(canvas: HTMLCanvasElement, sources: Source[]) {
           ring = Math.sqrt(1 - b * b),
           radius = 0.062 * Math.cbrt(p.seed);
         const [x, y, depth, lens] = project(
-          (p.load - 4.8) * 0.4 + radius * ring * Math.cos(a),
-          (p.strength - 39) * 0.05 + radius * b,
+          (p.sugar - 165) * 0.0145 + radius * ring * Math.cos(a),
+          (p.result - 7.4) * 0.26 + radius * b,
           (p.lab - 1) * 0.7 + radius * ring * Math.sin(a),
         );
         const g = side * 0.074 * lens;

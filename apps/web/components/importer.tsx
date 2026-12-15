@@ -3,10 +3,10 @@ import { Upload, ArrowRight, X, FileSpreadsheet } from "lucide-react";
 import {
   combine,
   keys,
-  exampleSources,
   type Source,
   type Row,
 } from "@/lib/lab";
+import { exampleSources } from "@/lib/sample";
 import { suggestUnits } from "@/lib/units";
 import { readFile } from "@/lib/files";
 import { errorMessage } from "@/lib/statistics";
@@ -93,7 +93,7 @@ export function Importer({
         <div className="flex">
           <h1>
             {practice
-              ? "Combine three labs"
+              ? "Combine three hospitals"
               : existing.length
                 ? "Add to current version"
                 : "New workspace"}
@@ -104,9 +104,10 @@ export function Importer({
         </div>
         {practice && (
           <p className="hint">
-            Three synthetic tables are ready. North and East measure load in kN.
-            West uses N. Select the alignment suggestion below, then check for
-            84 rows and one load field before confirming.
+            Three synthetic hospital exports are ready. North and East report
+            glucose in mg/dL. West uses mmol/L. Select the alignment suggestion
+            below, then check for 89 rows and one glucose field. The other
+            faults are waiting in the workspace.
           </p>
         )}
         <p>
@@ -192,7 +193,7 @@ export function Importer({
                 ? "Append records. Identical target names share a column. Other fields stay separate."
                 : "Enrich the first table with one unique lookup per key. All left rows survive."}{" "}
               Check units before aligning names. Multipliers are for
-              proportional conversions only, such as N × 0.001 → kN.
+              proportional conversions only, such as glucose in mmol/L × 18.0156 → mg/dL.
             </p>
             {suggestUnits(sources, keys(existing)).map(
               ({ index, h, target, factor }) => (

@@ -20,6 +20,7 @@ export type Book = {
   sources: Source[];
   versions: Revision[];
   updated: number;
+  study?: string;
 };
 export const origin = "Source file",
   line = "Source record";
@@ -35,6 +36,8 @@ export const num = (s?: string) =>
   Number.isFinite(+s)
     ? +s
     : NaN;
+// Drops floating-point residue such as 129.72960000000002.
+const scaled = (v: number) => String(Number(v.toPrecision(12)));
 export const missing = (s?: string) => !s?.trim();
 export function columns(rows: Row[]) {
   return keys(rows).map((name) => {
@@ -146,7 +149,7 @@ export function combine(
           if (factor === 1 || missing(v)) return [names[j], v];
           if (!Number.isFinite(num(v) * factor))
             throw Error("Cannot scale " + h + " at record " + (i + 1));
-          return [names[j], String(num(v) * factor)];
+          return [names[j], scaled(num(v) * factor)];
         }),
       );
       return { ...row, [origin]: f.name, [line]: String(i + 1) } as Row;
@@ -195,73 +198,13 @@ export function combine(
     );
   return { rows, unmatched, unused };
 }
-export function exampleSources(): Source[] {
-  const sources = ["North.csv", "West.xlsx · Run 1", "East.tsv"].map(
-    (name, g) => {
-      const headers = [
-        ["Sample ID", "Sample_ID", "Sample no"][g],
-        "Lab",
-        "Day",
-        g === 1 ? "Load (N)" : "Load (kN)",
-        "Strength (MPa)",
-        "Strain (%)",
-      ];
-      const f = source(name, [
-        headers,
-        ...Array.from({ length: 28 }, (_, i) => {
-          const load = 2 + i * 0.21;
-          return [
-            name[0] + "-" + String(i + 1).padStart(3, "0"),
-            name.split(".")[0],
-            i + 1,
-            +(load * (g === 1 ? 1000 : 1)).toFixed(3),
-            +(17 + load * 4 + g * 2 + Math.sin(i * 1.8 + g) * 2.2).toFixed(2),
-            i % 13 === 0 ? "" : +(load * 0.24 + g * 0.05).toFixed(2),
-          ];
-        }),
-      ]);
-      return f;
-    },
-  );
-  return sources;
-}
-
-export function demo(index?: number): Book {
-  const sources = exampleSources();
-  if (index !== undefined) {
-    const lab = sources[index];
-    const name = lab.name.split(".")[0];
-    return {
-      id: "example-" + name,
-      title: name + " lab study",
-      sources: [lab],
-      updated: 0,
-      versions: [
-        { title: lab.name, at: 0, rows: combine([lab], "Stack", "").rows },
-      ],
-    };
-  }
-  sources[1].map["Load (N)"] = "Load (kN)";
-  sources[1].scale["Load (N)"] = "0.001";
-  return {
-    id: "example",
-    title: "Material strength study",
-    updated: 0,
-    sources,
-    versions: [
-      {
-        title: "Combined three labs · N to kN",
-        at: 0,
-        rows: combine(sources, "Stack", "").rows,
-      },
-    ],
-  };
-}
 export const actions = [
   "Trim whitespace",
   "Remove exact duplicates",
   "Drop blank rows",
   "Fill blanks",
+  "Mark missing",
+  "Convert units",
   "Filter equals",
   "Sort ascending",
   "Sort descending",
@@ -274,6 +217,7 @@ export const actions = [
 ] as const;
 export type Action = (typeof actions)[number];
 export type Step = { action: Action; column: string; value: string };
+export const cleaning = actions.slice(0, actions.indexOf("Show trends"));
 export const globalOps = actions.slice(0, 2);
 export function transform(rows: Row[], { action, column, value }: Step) {
   const fields = keys(rows).filter(
@@ -313,6 +257,24 @@ export function transform(rows: Row[], { action, column, value }: Step) {
       return rows.map((r) =>
         missing(r[column]) ? { ...r, [column]: value } : r,
       );
+    case "Mark missing":
+      if (!value.trim()) throw Error("Enter the code that means no result.");
+      return rows.map((r) =>
+        r[column]?.trim() === value.trim() ? { ...r, [column]: "" } : r,
+      );
+    case "Convert units": {
+      const factor = fields.includes(value) ? conversion(column, value) : null;
+      if (!factor) throw Error("Choose a column in a compatible unit.");
+      return rows.map((r) => {
+        const { [column]: from, ...rest } = r;
+        if (missing(from)) return rest as Row;
+        if (!missing(r[value]))
+          throw Error("Some rows already have both columns filled.");
+        if (!Number.isFinite(num(from)))
+          throw Error("Cannot convert “" + from + "”. Mark it missing first.");
+        return { ...rest, [value]: scaled(num(from) * factor) } as Row;
+      });
+    }
     case "Drop blank rows":
       return rows.filter((r) => !missing(r[column]));
     case "Filter equals":
@@ -339,6 +301,28 @@ export function transform(rows: Row[], { action, column, value }: Step) {
 }
 export function localPlan(text: string, fields: string[]): Step | null {
   const t = text.toLowerCase();
+  if (/\bconvert\b/.test(t)) {
+    const named = fields
+      .filter((c) => t.includes(c.toLowerCase()))
+      .sort((a, b) => t.indexOf(a.toLowerCase()) - t.indexOf(b.toLowerCase()));
+    return {
+      action: "Convert units",
+      column: named[0] ?? "",
+      value: named[1] ?? "",
+    };
+  }
+  const code = text.match(
+    /\b(?:mark|treat|replace)\s+["“]?([^\s"”]+)["”]?\s+(?:as|with)\s+(?:missing|blanks?)\b/i,
+  );
+  if (code)
+    return {
+      action: "Mark missing",
+      column:
+        [...fields]
+          .sort((a, b) => b.length - a.length)
+          .find((c) => t.includes(c.toLowerCase())) ?? "",
+      value: code[1],
+    };
   const column =
     [...fields]
       .sort((a, b) => b.length - a.length)

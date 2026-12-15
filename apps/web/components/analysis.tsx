@@ -125,13 +125,13 @@ export function defaults(rows: Row[]): Config {
     date = profile.find((c) => c.date);
   const x =
     date?.name ||
-    nums.find((c) => /^load/i.test(c.name))?.name ||
+    nums.find((c) => /^(load|glucose)/i.test(c.name))?.name ||
     nums[0]?.name ||
     "";
   return {
     x,
     y:
-      nums.find((c) => /^strength/i.test(c.name))?.name ||
+      nums.find((c) => /^(strength|a1c)/i.test(c.name))?.name ||
       nums.find((c) => c.name !== x)?.name ||
       nums[0]?.name ||
       "",

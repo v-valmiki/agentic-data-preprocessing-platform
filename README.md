@@ -6,7 +6,7 @@
 
 [Open the app](https://numa.vineelvalmiki.com) · [Try the sample study](https://numa.vineelvalmiki.com/workspace?document=example&sample=1) (no account or upload needed) · [Workspace guide](docs/lab-studio.md)
 
-![The Numa workspace showing strength against load for three synthetic labs](docs/images/workspace.jpg)
+![The Numa workspace after cleaning: A1C rises with average glucose at all three sample hospitals](docs/images/workspace.jpg)
 
 ## Why it exists
 
@@ -14,10 +14,28 @@ Labs export the same measurement with different headers, units and sample IDs. C
 
 Numa limits both people and models to a fixed set of operations. Each one is previewed, approved and recorded, and the source rows are never changed.
 
+## The sample study
+
+Three hospitals each measured average glucose and A1C for 28 people, then sent their files. Stacked as received, the table says the average A1C is −28%, which is impossible.
+
+![The same study as received, with five faults listed and an average A1C of −28%](docs/images/workspace-before.jpg)
+
+| Planted fault | What it does | Fix |
+| --- | --- | --- |
+| West reports glucose in mmol/L, the others in mg/dL | West disappears from the chart | Convert units |
+| Some site names end in a space | Three hospitals become five | Trim whitespace |
+| East sent five rows twice | Five people count double | Remove exact duplicates |
+| North writes `-999` for no result | The average turns negative | Mark missing |
+| West writes `NA` for no result | Two different codes for one meaning | Mark missing |
+
+After five approved steps, 89 rows become 84 people and the average A1C is 7.5%. A model that never saw East then predicts its A1C results to within 0.3 points on average.
+
+The data is synthetic and describes no real person. The problem is real: the [National COVID Cohort Collaborative](https://doi.org/10.1093/jamia/ocac054) had to harmonize lab units across 55 data partners, with units absent from many records. The values follow the [published relationship between A1C and average glucose](https://doi.org/10.2337/dc08-0545). The other faults are common spreadsheet problems added for the exercise, not findings from those papers. This is not medical guidance.
+
 ## What it does
 
 - **Import** CSV, TSV, XLSX, JSON, JSONL and Parquet, several files at a time.
-- **Combine** files by mapping headers, converting units such as N to kN, and joining sample metadata. Unmatched and duplicate keys are reported before you commit.
+- **Combine** files by mapping headers, converting units such as mmol/L to mg/dL for glucose, and joining sample metadata. Unmatched and duplicate keys are reported before you commit.
 - **Clean** with plain-English requests or exact controls. Every change is previewed and can be rolled back.
 - **Analyze** with charts, a linear regression and random forest comparison on held-out groups, and bootstrap intervals.
 - **Export** the data, or an audit file containing the sources and full history.
@@ -30,7 +48,7 @@ The workspace runs in the browser and stores its data in IndexedDB.
 | --- | --- |
 | The model proposes a typed operation, never code | Proposals can be validated, previewed and rejected |
 | The optional remote planner sends the instruction and field names, not table rows | Measurements stay in the browser |
-| Evaluation holds out whole groups, such as a lab | Random row splits leak information between related samples |
+| Evaluation holds out whole groups, such as a hospital | Random row splits leak information between related samples |
 | Unit conversions need confirmation | A matching name doesn't prove a matching measurement |
 
 ## Run it locally

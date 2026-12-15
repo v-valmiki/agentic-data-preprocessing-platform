@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { active } from "@/lib/accounts";
-import { exampleSources } from "@/lib/lab";
+import { exampleSources } from "@/lib/sample";
 import CharacterPile, { shapes, type Pile, type Shape } from "./character-pile";
 import DigitField from "./digit-field";
 import LabBench from "./lab-bench";
@@ -13,7 +13,7 @@ const study = "/workspace?document=example&sample=1";
 const faq = [
   [
     "Can I try Numa without an account?",
-    "Yes. Try the sample study as a guest to explore 84 measurements from three synthetic labs. Your edits stay in the guest workspace in this browser.",
+    "Yes. Try the sample study as a guest. Three hospitals sent synthetic results with mixed units, repeated rows and odd codes for missing values, and you clean them up. Your edits stay in the guest workspace in this browser.",
   ],
   [
     "Where are my files stored?",
@@ -178,10 +178,11 @@ export default function Landing() {
           </div>
         </section>
         <section className="wrap walkthrough" id="workflow">
-          <h2>Three labs walk into a spreadsheet.</h2>
+          <h2>Three hospitals walk into a spreadsheet.</h2>
           <p className="lead">
-            They ran the same test, but one of them wrote down a different unit.
-            Go ahead and sort it out.
+            They ran the same blood tests, but one of them used a different
+            unit. Large research networks run into this too. Go ahead and sort
+            it out.
           </p>
           <LabBench open={study} />
         </section>

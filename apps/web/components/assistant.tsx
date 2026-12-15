@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowUp, Sparkles, ChevronRight, X, LockKeyhole } from "lucide-react";
 import {
   actions,
+  cleaning,
   globalOps,
   localPlan,
   keys,
@@ -81,7 +82,7 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
         save(null);
         return;
       }
-      if (actions.indexOf(proposal.action) >= 9) {
+      if (!cleaning.includes(proposal.action)) {
         go(proposal);
         save(null);
         respond(
@@ -268,7 +269,7 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
           <Select
             label="Operation"
             value={step.action}
-            list={actions.slice(0, 9)}
+            list={cleaning}
             onChange={(v) => save({ ...step, action: v as Step["action"] })}
           />
           {!globalOps.includes(step.action) && (
@@ -280,9 +281,20 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
               onChange={(column) => save({ ...step, column })}
             />
           )}
-          {["Fill blanks", "Filter equals"].includes(step.action) && (
+          {step.action === "Convert units" && (
+            <Select
+              label="Convert into"
+              value={step.value}
+              list={fields.filter((f) => f !== step.column)}
+              empty="Choose a field"
+              onChange={(value) => save({ ...step, value })}
+            />
+          )}
+          {["Fill blanks", "Filter equals", "Mark missing"].includes(
+            step.action,
+          ) && (
             <label>
-              Value
+              {step.action === "Mark missing" ? "Code for no result" : "Value"}
               <input
                 value={step.value}
                 onChange={(e) => save({ ...step, value: e.target.value })}
@@ -294,6 +306,15 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
               Compare all data fields across sources, ignoring provenance.
               Identical replicates may be real. Keep the first in input order.
             </p>
+          )}
+          {step.action === "Convert units" && (
+            <p>
+              Multiply each reading into the target unit, then remove the old
+              column.
+            </p>
+          )}
+          {step.action === "Mark missing" && (
+            <p>Blank out this code. The rest of each row stays as it is.</p>
           )}
           {step.action === "Drop blank rows" && (
             <p>
@@ -312,12 +333,19 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
               </small>
               {changes.slice(0, 4).map((r) => {
                 const next = after.get(id(r)),
-                  c = fields.find((f) => next && r[f] !== next[f]);
+                  c = fields.find((f) => next && (r[f] ?? "") !== (next[f] ?? ""));
                 return (
                   <p key={id(r)}>
                     {r[origin]} #{r[line]} ·{" "}
                     {c && next
-                      ? c + " “" + (r[c] || "blank") + "” → “" + next[c] + "”"
+                      ? step.action === "Convert units"
+                        ? r[step.column] + " → " + next[step.value]
+                        : c +
+                          " “" +
+                          (r[c] || "blank") +
+                          "” → “" +
+                          (next[c] || "blank") +
+                          "”"
                       : "Remove row"}
                   </p>
                 );

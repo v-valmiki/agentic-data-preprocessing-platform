@@ -20,14 +20,25 @@ const dimensions: Record<string, [string, number]> = {
   min: ["time", 60],
   h: ["time", 3600],
 };
+// One mmol/L of glucose is 18.0156 mg/dL. The factor depends on the molecule,
+// so it applies only to columns that name glucose.
+export const glucoseFactor = 18.0156;
+const glucose: Record<string, [string, number]> = {
+  "mg/dL": ["glucose", 1],
+  "mmol/L": ["glucose", glucoseFactor],
+};
 export function unit(label: string) {
   const match = label.trim().match(/^(.+?)\s*(?:\(([^()]+)\)|\[([^\]]+)\])$/);
   if (!match) return null;
   const symbol = (match[2] || match[3]).trim();
+  const field = match[1].trim().toLowerCase();
+  const known = /\bglucose\b/.test(field)
+    ? { ...dimensions, ...glucose }
+    : dimensions;
   return {
-    field: match[1].trim().toLowerCase(),
+    field,
     symbol,
-    scale: Object.hasOwn(dimensions, symbol) ? dimensions[symbol] : null,
+    scale: Object.hasOwn(known, symbol) ? known[symbol] : null,
   };
 }
 export function conversion(from: string, to: string) {

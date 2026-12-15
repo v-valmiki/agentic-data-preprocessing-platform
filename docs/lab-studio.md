@@ -2,7 +2,7 @@
 
 ## Product plan and research
 
-The acceptance task is to bring together measurements from three materials-testing labs, resolve differing headers and units, enrich the resulting table with sample metadata, inspect a trend, compare a model against a baseline and export evidence someone else can verify.
+The acceptance task is to bring together measurements from three sites, resolve differing headers and units, enrich the resulting table with sample metadata, inspect a trend, compare a model against a baseline and export evidence someone else can verify.
 
 | Research finding | Design decision | Failure test |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ The acceptance task is to bring together measurements from three materials-testi
 | [Data Carpentry on dates](https://lessons.datacarpentry.org/R-ecology-lesson/instructor/02-starting-with-data.html) illustrates inconsistent representations, conversion and missing dates. | Preserve text identifiers and ambiguous dates. Preview conversion effects. Keep nulls distinct from zeros, censored values and outliers. | Leading zeros, blank fields and codes such as <0.1 survive ingestion. |
 | [NIH repository guidance](https://www.niddk.nih.gov/-/media/Files/Research-Funding/Data-Management-and-Sharing/RepositoryMetaDataStandardsExamples.pdf) emphasizes portable file formats and metadata for each data type. [Allotrope](https://purl.allotrope.org/ontologies/manifest) defines schemas for specific instrument data. | Start with portable tables. Require validated instrument-specific readers for proprietary binary files and nested vendor data. Export provenance alongside results. | Reject structures that cannot be represented without losing relationships. |
 | [Scikit-learn's validation guide](https://scikit-learn.org/stable/modules/cross_validation.html) explains dependence within groups. [Its leakage guide](https://scikit-learn.org/stable/common_pitfalls.html) distinguishes training from testing. | Hold out entire labs or sample groups and report baseline error. Avoid interpreting association as causation. | A group never occurs on both sides of a split. No evaluation when evidence is insufficient. |
+
+The sample study applies these findings to one documented case. [Bradwell et al. (2022)](https://doi.org/10.1093/jamia/ocac054) harmonized lab units across 55 data partners in the National COVID Cohort Collaborative. Sites submitted the same measurement in different units, and many records had no unit. [Nathan et al. (2008)](https://doi.org/10.2337/dc08-0545) give the relationship used to generate the values: average glucose in mg/dL = 28.7 × A1C − 46.7.
 
 ## Order of implementation
 
@@ -22,24 +24,27 @@ The acceptance task is to bring together measurements from three materials-testi
 
 ## What works in this build
 
-### Try the preloaded labs
+### Clean the sample study
 
-1. Select **Examples** beside the study title. North, West and East each have 28 synthetic observations. Open a lab to inspect its load scale and missing measurements, or open all three for the 84-row reference table.
-2. Choose **Combine the raw tables**. Compare the different sample ID spellings, then select the suggestion to multiply West's load by 0.001. Verify the preview has 84 rows and 8 fields before confirming.
-3. Look at **Quality** for nine missing strain readings. On **Model**, hold out an entire lab to test a strength prediction. On **Simulation**, resample by lab to see how few independent groups affect the result.
-4. Open a fresh example to start over. Edited copies remain under **Workflows** in this browser. Each lab is a generated table, so you need no uploads or model account.
+Three hospitals each measured average glucose and A1C for 28 synthetic participants. The question is whether an A1C result means the same average glucose at every site. The files can't answer it as received.
 
-From the homepage, choose Try sample data to enter the combined workspace directly. For the dashboard, choose Get started and sign in, create a local account or continue as a guest, then choose All three labs. The combined study contains 84 synthetic observations across three materials labs. The example deliberately mixes N and kN, sample ID spellings and missing strain readings. The three source names illustrate formats, and the example is generated in memory. Test actual files through Import.
+1. Choose **Try sample data** on the homepage, or **Three hospitals** on the dashboard. The case file lists five faults. The table has 89 rows for 84 people, and the average A1C is −28%.
+2. Select **Review fix**. The assistant shows the proposed step, the affected rows and the new row count. Apply it, then repeat for each fault. The order matters: stray spaces hide the repeated rows until they are trimmed.
+3. Check the result: 84 rows, three sites, an average A1C of 7.5% and seven results that are truly missing. Leave those blank. Filling them would invent readings.
+4. Select **Test it** and fit a model grouped by Site. It trains on North and West, then predicts East.
+5. Open **History** to restore any earlier version. Edited copies remain under **Workflows** in this browser.
+
+**Examples** also offers the cleaned study and each hospital's own file. **Practice merging** starts from the three raw tables, so you can convert West's glucose during import instead. The three source names illustrate formats, and the tables are generated in memory. Test actual files through Import.
 
 | Task | How to use it | Boundaries |
 | --- | --- | --- |
 | Import measurements | Select multiple CSV, TSV, delimited TXT, XLSX, flat JSON arrays, JSONL, NDJSON or Parquet files. Open Instrument headers to skip introductory rows. Review each worksheet. | UTF-8 text. CSV supports comma, tab, semicolon and pipe. Excel reads visible populated sheets and cached formula results. Keep the original file, including metadata, formatting, hidden sheets and formula definitions. No native proprietary binary, image, XML, old XLS or arbitrary nested format support. |
-| Stack tables | Map synonymous headers to one name. Review suggested proportional conversions for matching names with units in brackets or parentheses. Confirm before adding the batch. | Supported families include force, pressure, length, time and mass. Unit symbols are case-sensitive. Do not assume a shared name implies the same calibration, test conditions or measurement protocol. Offset conversions and units stored per row require separate preparation. |
+| Stack tables | Map synonymous headers to one name. Review suggested proportional conversions for matching names with units in brackets or parentheses. Confirm before adding the batch. | Supported families include force, pressure, length, time, mass and glucose concentration. Converting mmol/L to mg/dL depends on the substance, so it works only for columns that name glucose. Unit symbols are case-sensitive. Do not assume a shared name implies the same calibration, test conditions or measurement protocol. Offset conversions and units stored per row require separate preparation. |
 | Join metadata | Choose Add files, supply one metadata table and choose Lookup. Pick the shared ID. Check unmatched and unused counts. | Exact text matches. Keeps all left records, requires a unique nonempty right ID. Repeated metadata joins need a future lineage extension. Keep leading zeros as text, especially in Excel. |
-| Clean | Open the assistant. Try “Fill blanks in Strain (%) with 0” on the synthetic example, inspect the proposed changes, then discard. Use the operation picker for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
+| Clean | Open the assistant. Try “Treat -999 as missing in A1C (%)” or “Convert Glucose (mmol/L) to Glucose (mg/dL)” on the sample study. Use the operation picker for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
 | Explore | Choose x, measure and group. Compare scatter, line, mean by category and histogram. Download the plot as SVG. | The automatic chart is a heuristic using field types. Pooled and within-group correlations describe linear association. Averages can conceal uneven sample counts. A line connects sorted values and cannot establish causal effects. |
 | Model | Choose one numeric predictor and target. Compare linear regression and random forest using the same grouping field. Export predictions and results. | Last 20% of distinct groups by first occurrence, rounded up, form a single holdout. With no group, split rows in input order. Missing or invalid pairs and missing group labels are excluded. Maximum 5,000 training rows for the forest. These are exploratory comparisons. |
-| Simulate | Choose the measure and independent resampling unit. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example labs are too few for reliable inference. |
+| Simulate | Choose the measure and independent resampling unit. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example sites are too few for reliable inference. |
 | Export | CSV, TSV, XLSX, JSON, Parquet or full audit JSON. Exported tables include the source name and record ordinal. | Tabular values are kept as text for fidelity. Parquet exports use string columns. CSV and TSV guard formula-like strings. An audit includes source tables and history and should be handled as sensitive. Audit JSON is an inspection artifact, not a restorable backup. |
 | Save and restore | Name a document, reopen from the folder, restore an older table version, or duplicate the workflow. | IndexedDB in the current browser profile. No remote synchronization. Chart controls and model outputs are ephemeral. Export analytical results before switching views. |
 

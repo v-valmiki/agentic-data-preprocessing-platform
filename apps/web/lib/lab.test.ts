@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  demo,
-  exampleSources,
   source,
   combine,
   columns,
@@ -10,26 +8,81 @@ import {
   origin,
   type Row,
 } from "./lab";
+import {
+  a1c,
+  cleanDemo,
+  demo,
+  exampleSources,
+  glucose,
+  glucoseWest,
+  mean,
+  problems,
+} from "./sample";
 import { fit, bootstrap, correlation } from "./statistics";
 import { suggestUnits, conversion } from "./units";
 import { readFile } from "./files";
-const data = demo().versions[0].rows;
+const raw = demo().versions[0].rows;
+const data = cleanDemo().versions.at(-1)!.rows;
 const csv = (name: string, text: string) => new File([text], name);
 describe("lab tables", () => {
-  it("keeps three independent lab examples and a reproducible combined table", () => {
-    const raw = exampleSources();
-    expect(raw.map((s) => s.rows.length)).toEqual([28, 28, 28]);
-    const west = demo(1).versions[0].rows;
-    expect(west[0]["Load (N)"]).toBe("2000");
-    expect(data[28]["Load (kN)"]).toBe("2");
-    expect(data.filter((r) => !r["Strain (%)"])).toHaveLength(9);
-    const [suggestion] = suggestUnits(raw, []);
-    const { index, h, target, factor } = suggestion;
-    raw[index].map[h] = target;
-    raw[index].scale[h] = String(factor);
-    expect(combine(raw, "Stack", "").rows).toEqual(data);
-    west[0]["Load (N)"] = "edited";
-    expect(demo(1).versions[0].rows[0]["Load (N)"]).toBe("2000");
+  it("plants five faults that the listed steps fix in order", () => {
+    expect(raw).toHaveLength(89);
+    expect(problems.map((p) => p.open(raw))).toEqual([28, 11, 5, 3, 2]);
+    expect(mean(raw, a1c)).toBeLessThan(0);
+    let rows = raw;
+    problems.forEach((p, i) => {
+      rows = transform(rows, p.step);
+      expect(p.open(rows)).toBe(0);
+      // Each fix leaves the later faults for the reader to find.
+      expect(problems.slice(i + 1).every((q) => q.open(rows) > 0)).toBe(true);
+    });
+    expect(rows).toEqual(data);
+    expect(new Set(data.map((r) => r["Sample ID"])).size).toBe(84);
+    expect(new Set(data.map((r) => r.Site)).size).toBe(3);
+    expect(data.filter((r) => !r[a1c])).toHaveLength(7);
+    expect(mean(data, a1c)).toBeGreaterThan(6);
+    expect(mean(data, a1c)).toBeLessThan(9);
+  });
+  it("needs spaces trimmed before the repeated rows can be found", () => {
+    const step = problems[2].step;
+    expect(transform(raw, step)).toHaveLength(89);
+    expect(transform(transform(raw, problems[1].step), step)).toHaveLength(84);
+  });
+  it("offers the same conversion while importing", () => {
+    const files = exampleSources();
+    const [{ index, h, target, factor }] = suggestUnits(files, []);
+    expect([index, h, target]).toEqual([1, glucoseWest, glucose]);
+    files[index].map[h] = target;
+    files[index].scale[h] = String(factor);
+    const byId = (rows: Row[]) =>
+      rows.filter((r) => r[origin].startsWith("West")).map((r) => r[glucose]);
+    expect(byId(combine(files, "Stack", "").rows)).toEqual(
+      byId(transform(raw, problems[0].step)),
+    );
+    files[index].rows[0][h] = "edited";
+    expect(exampleSources()[1].rows[0][h]).not.toBe("edited");
+  });
+  it("converts units only for a known substance and never overwrites", () => {
+    expect(conversion("Glucose (mmol/L)", "Glucose (mg/dL)")).toBe(18.0156);
+    expect(() => conversion("Urea (mmol/L)", "Urea (mg/dL)")).toThrow();
+    const step = problems[0].step;
+    const both: Row[] = [{ [glucoseWest]: "5", [glucose]: "90" }];
+    expect(() => transform(both, step)).toThrow(/both columns/);
+    const text: Row[] = [{ [glucoseWest]: "low", [glucose]: "" }];
+    expect(() => transform(text, step)).toThrow(/Cannot convert/);
+    expect(() => transform(raw, { ...step, value: "Age" })).toThrow(/compatible/);
+  });
+  it("understands cleaning requests in plain English", () => {
+    const names = [glucose, glucoseWest, a1c];
+    expect(
+      localPlan("Convert Glucose (mmol/L) to Glucose (mg/dL)", names),
+    ).toEqual(problems[0].step);
+    expect(localPlan("treat -999 as missing in A1C (%)", names)).toEqual(
+      problems[3].step,
+    );
+    expect(localPlan("remove rows with missing A1C (%)", names)?.action).toBe(
+      "Drop blank rows",
+    );
   });
   it("normalizes headers while retaining identifiers, provenance and censored text", async () => {
     const a = await readFile(csv("a.csv", "Sample_ID;Readout\n001;<0.1"));
@@ -85,10 +138,10 @@ describe("lab tables", () => {
     ).rejects.toThrow(/Nested/);
   });
   it("previews changes without mutating the source", () => {
-    const step = localPlan("fill blanks in Strain (%) with 0", ["Strain (%)"])!;
+    const step = localPlan("fill blanks in A1C (%) with 0", [a1c])!;
     const out = transform(data, step);
-    expect(out[0]["Strain (%)"]).toBe("0");
-    expect(data[0]["Strain (%)"]).toBe("");
+    expect(out[6][a1c]).toBe("0");
+    expect(data[6][a1c]).toBe("");
     expect(out).toHaveLength(84);
   });
   it("keeps original source rows when removing duplicates", () => {
@@ -109,10 +162,10 @@ describe("analysis", () => {
   it.each(["Linear regression", "Random forest"])(
     "uses disjoint groups for %s",
     async (method) => {
-      const m = await fit(data, "Load (kN)", "Strength (MPa)", "Lab", method);
+      const m = await fit(data, glucose, a1c, "Site", method);
       expect(m.heldOut).toEqual(["East"]);
-      expect(m.train).toBe(56);
-      expect(m.test).toBe(28);
+      expect(m.train).toBe(51);
+      expect(m.test).toBe(26);
       expect(m.predictions.every((p) => p.g === "East")).toBe(true);
       expect(m.mae).toBeLessThan(m.baseline);
     },
@@ -124,9 +177,9 @@ describe("analysis", () => {
         [1, 2],
       ]),
     ).toBeNaN();
-    const a = bootstrap(data, "Strain (%)", "Lab");
-    expect(a.values).toEqual(bootstrap(data, "Strain (%)", "Lab").values);
-    expect(a.n).toBe(75);
+    const a = bootstrap(data, a1c, "Site");
+    expect(a.values).toEqual(bootstrap(data, a1c, "Site").values);
+    expect(a.n).toBe(77);
     expect(a.units).toBe(3);
   });
 });

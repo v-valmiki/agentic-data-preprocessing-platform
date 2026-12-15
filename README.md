@@ -1,70 +1,69 @@
 # Numa
 
-The public homepage at / introduces the workspace with an animated ASCII logo. Choose Get started for /sign-in, or Try sample data to open a synthetic study directly. The animation has pause and replay controls and respects reduced-motion preferences. The dashboard at /dashboard opens recent workflows and examples in /workspace. Combine instrument exports, map headers and units, join metadata, preview cleaning steps, explore charts and compare models on held-out groups. A synthetic materials study is included. Start with [the lab workspace guide](docs/lab-studio.md) for supported formats, scientific assumptions, local limits and the deployment plan.
+[![CI](https://github.com/v-valmiki/agentic-data-preprocessing-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/v-valmiki/agentic-data-preprocessing-platform/actions/workflows/ci.yml)
 
-With Node 22+ and pnpm 10.14.0, run `pnpm install --frozen-lockfile` and `pnpm --filter web dev`. Open the web root. Guest mode includes workflows saved before local accounts were introduced. Optional direct model access requires the web environment settings documented in the guide.
+**Combine messy lab files into one dataset you can check, without writing a script.**
 
-Local workflows use this browser's IndexedDB. Export your results and retain the original files. Avoid sensitive records and shared browser profiles. No production data or identity migration is included.
+[Open the app](https://numa.vineelvalmiki.com) · [Try the sample study](https://numa.vineelvalmiki.com/workspace?document=example&sample=1) (no account or upload needed) · [Workspace guide](docs/lab-studio.md)
 
-## Legacy hosted service
+![The Numa workspace showing strength against load for three synthetic labs](docs/images/workspace.jpg)
 
-The former OpenRouter UI remains under `/legacy`. The following notes describe the earlier service architecture and its intended capabilities. They do not describe the new local workspace.
+## Why it exists
 
-Turn an ambiguous data-cleaning request into a reviewable, reproducible preprocessing pipeline. The platform profiles a dataset, asks for missing intent, proposes a typed plan, shows a preview, and runs the approved transformation without exposing a user's model credentials to the browser or storing them permanently.
+Labs export the same measurement with different headers, units and sample IDs. Combining those files usually means a one-off script that nobody else can review. Many AI tools write that script for you and run it, which makes the result no easier to trust.
 
-## The problem
-
-Preparing real-world data is repetitive, error-prone work. Analysts often inherit inconsistent CSVs, spreadsheets, JSON exports, database tables, and object-storage files, then translate a loosely defined request into brittle one-off scripts. Existing AI demos frequently solve this by asking a model to generate Python and executing it against the data. That is not a trustworthy production boundary.
-
-This project is an agent-assisted ETL control plane for small teams and individual practitioners who need faster preprocessing without giving up data awareness, reviewability, or control.
+Numa limits both people and models to a fixed set of operations. Each one is previewed, approved and recorded, and the source rows are never changed.
 
 ## What it does
 
-- Ingests files first, with SQL and S3-compatible sources planned for the public beta.
-- Profiles schema, missingness, distributions, and data-quality signals before a transformation is proposed.
-- Converts natural-language instructions into a typed ETL plan rather than executable model-generated code.
-- Requests clarification when an instruction or data condition is ambiguous.
-- Previews transformations and requires approval for risky actions before a background worker processes the full dataset.
-- Preserves run history, validation results, and export artifacts with time-limited retention.
+- **Import** CSV, TSV, XLSX, JSON, JSONL and Parquet, several files at a time.
+- **Combine** files by mapping headers, converting units such as N to kN, and joining sample metadata. Unmatched and duplicate keys are reported before you commit.
+- **Clean** with plain-English requests or exact controls. Every change is previewed and can be rolled back.
+- **Analyze** with charts, a linear regression and random forest comparison on held-out groups, and bootstrap intervals.
+- **Export** the data, or an audit file containing the sources and full history.
 
-## Security model
+The workspace runs in the browser and stores its data in IndexedDB.
 
-Users authenticate with OpenRouter OAuth. The authorization exchange happens server-side and the resulting provider credential is encrypted in a short-lived server-side session; it is never placed in local storage or saved as a permanent application credential. Model requests use metadata and redacted samples by default, not full datasets.
+## Design decisions
 
-The platform does **not** use a visitor's ChatGPT, Claude, or Grok subscription as an API credential. Those products bill API usage separately. OpenRouter provides a supported authorization path that can let users select from compatible providers with their own account and budget.
+| Decision | Reason |
+| --- | --- |
+| The model proposes a typed operation, never code | Proposals can be validated, previewed and rejected |
+| The optional remote planner sends the instruction and field names, not table rows | Measurements stay in the browser |
+| Evaluation holds out whole groups, such as a lab | Random row splits leak information between related samples |
+| Unit conversions need confirmation | A matching name doesn't prove a matching measurement |
 
-## Architecture
+## Run it locally
 
-| Layer | Technology | Responsibility |
-| --- | --- | --- |
-| Web | Next.js + TypeScript on Vercel | Authenticated workspace, uploads, previews, run status |
-| API | FastAPI + Python 3.13 | Auth, metadata, signed URLs, plan orchestration |
-| Worker | Polars + DuckDB | Safe, typed transformations and profiling |
-| Metadata | PostgreSQL | Users, datasets, plans, runs, clarifications |
-| Artifacts | S3-compatible object storage | Source files, Parquet artifacts, exports |
-| Coordination | Redis/Valkey | Expiring sessions, jobs, progress, rate limits |
+Requires Node 22+ and pnpm 10.14.0.
 
-See [the architecture notes](docs/architecture.md) for the deployment boundary and operating principles.
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter web dev
+```
+
+Run the tests with `pnpm --filter web test`. CI also type-checks, lints and builds the web app, and tests both Python services.
 
 ## Repository layout
 
 ```text
-apps/web/          Next.js workspace
-services/api/      FastAPI control plane
-services/worker/   Background ETL runtime
-packages/contracts Shared API contracts
-docs/              Architecture and contributor documentation
-legacy/            Archived MVP during the migration
+apps/web/          Next.js app: the current Numa workspace
+services/api/      FastAPI control plane for the hosted pipeline
+services/worker/   Polars and DuckDB worker that runs typed plans
+docs/              Workspace guide, architecture, deployment, roadmap
+frontend/ backend/ The original MVP, kept for reference
 ```
 
-## Development status
+The hosted pipeline is an earlier architecture, still reachable under `/legacy`. See the [architecture notes](docs/architecture.md) and [deployment guide](docs/deployment.md).
 
-The initial MVP is preserved in this repository history. The current branch is being rebuilt in incremental commits toward a deployable public beta. It is not yet suitable for production data.
+## Status and limits
+
+Numa is under active development. Use it with non-sensitive data and keep your original files.
+
+- A batch can hold up to 16 files and 12 MB. A combined table can hold up to 30,000 rows.
+- Work is saved in one browser profile and doesn't sync between devices.
+- The remote planner hasn't been verified against live credentials. The local command parser needs no account.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
-
-## Deployment
-
-See [deployment](docs/deployment.md) for the Vercel, API, worker, database, Redis, and R2 setup.
+[MIT](LICENSE)

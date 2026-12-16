@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import {
   ChartNoAxesCombined,
   Table2,
@@ -17,9 +17,11 @@ import {
   FileSpreadsheet,
   Check,
   Trash2,
+  Workflow,
 } from "lucide-react";
 import {
   columns,
+  dataFields,
   fmt,
   keys,
   origin,
@@ -36,7 +38,12 @@ import { CircleHelp, LogOut } from "lucide-react";
 import { Tour, type Stop } from "./tour";
 import { Analysis, defaults, Select } from "./analysis";
 import { Importer } from "./importer";
-import { Assistant } from "./assistant";
+import { AgentPanel } from "./agent-panel";
+import { modelToken } from "./model-access";
+import { Trace } from "./trace";
+import { forgetConnection, readConnection } from "@/lib/agent/connection";
+import { describeStep } from "@/lib/agent/findings";
+import type { Agent, Memory } from "@/lib/agent/graph";
 const tabs = [
   ["Explore", ChartNoAxesCombined],
   ["Data", Table2],
@@ -44,16 +51,14 @@ const tabs = [
   ["Model", SlidersHorizontal],
   ["Simulation", FlaskConical],
   ["History", History],
+  ["Trace", Workflow],
 ] as const;
 const labels: Record<string, [string, string]> = {
   Explore: [
     "Chart",
     "Draw your table. Choose the columns and Numa explains what it sees.",
   ],
-  Data: [
-    "Table",
-    "Read and search every row. To change something, use the Assistant.",
-  ],
+  Data: ["Table", "Read and search every row. To change something, ask Numa."],
   Quality: [
     "Check",
     "See what each column holds and where results are missing.",
@@ -61,6 +66,7 @@ const labels: Record<string, [string, string]> = {
   Model: ["Predict", "Test whether one column can predict another."],
   Simulation: ["Estimate", "See how far an average could be off."],
   History: ["History", "Go back to any earlier version of the table."],
+  Trace: ["Trace", "See every step Numa took and why."],
 };
 const seen = "numa-tour";
 function remember() {
@@ -70,7 +76,7 @@ function remember() {
     // Without storage the invitation simply shows again.
   }
 }
-type Doc = Book & { pending?: Step | null };
+type Doc = Book & { pending?: Step | null; agent?: Memory };
 const sample = demo();
 const timestamp = () => new Date().getTime();
 function Table({ rows }: { rows: Row[] }) {
@@ -161,13 +167,68 @@ export default function Studio({ account }: { account?: Account }) {
     [config, set] = useState(() => defaults(sample.versions[0].rows)),
     [query, search] = useState(""),
     [touring, tour] = useState(false),
-    [invited, invite] = useState(false);
+    [invited, invite] = useState(false),
+    [agent, setAgent] = useState<Agent | null>(null),
+    [traced, trace] = useState(""),
+    [, refresh] = useReducer((n: number) => n + 1, 0);
+  // The agent works across renders, so it reads the newest document from here.
+  const latest = useRef<Doc>(sample),
+    live = useRef<Agent | null>(null),
+    starting = useRef(0),
+    asked = useRef("");
   const current = book.versions.at(-1)!,
     rows = current.rows,
     profile = columns(rows),
     blanks = profile.reduce((s, c) => s + c.blank, 0);
-  function load(b: Doc) {
+  // Each document has its own agent, which picks up its saved conversation.
+  async function begin(request = "") {
+    const turn = ++starting.current,
+      old = live.current;
+    live.current = null;
+    old?.stop();
+    setAgent(null);
+    const { Agent } = await import("@/lib/agent/graph");
+    if (turn !== starting.current) return;
+    const next: Agent = new Agent(
+      {
+        rows: () => latest.current.versions.at(-1)!.rows,
+        version: () => latest.current.versions.length,
+        token: modelToken,
+        apply: (changes) => {
+          const doc = latest.current;
+          update({
+            ...doc,
+            pending: null,
+            versions: [
+              ...doc.versions,
+              ...changes.map(({ step, rows }) => ({
+                title: describeStep(step),
+                rows,
+                recipe: { ...step, by: "Numa" },
+                at: timestamp(),
+              })),
+            ],
+          });
+          set(defaults(changes.at(-1)!.rows));
+        },
+      },
+      (save) => {
+        if (live.current !== next) return;
+        if (save) update({ ...latest.current, agent: next.memory() });
+        refresh();
+      },
+      latest.current.agent,
+    );
+    live.current = next;
+    next.useOwn(readConnection());
+    setAgent(next);
+    await next.connect();
+    if (request && live.current === next) next.send(request);
+  }
+  function load(b: Doc, request = "") {
+    latest.current = b;
     setBook(b);
+    begin(request);
     set(defaults(b.versions.at(-1)!.rows));
     show("Explore");
     open("");
@@ -182,20 +243,24 @@ export default function Studio({ account }: { account?: Account }) {
   useEffect(() => {
     // Read the address first, because load() rewrites it.
     const params = new URLSearchParams(location.search);
+    // Set by the dashboard. Not read from the address, so a link can't ask.
+    asked.current ||= sessionStorage.getItem("numa-ask") ?? "";
+    sessionStorage.removeItem("numa-ask");
+    const request = asked.current;
     recent(account)
       .then((list) => {
         library(list);
         const id = params.get("document");
         const b = list.find((d) => d.id === id);
-        if (b) load(b);
-        else if (id === "example-clean") load(cleanDemo());
+        if (b) load(b, request);
+        else if (id === "example-clean") load(cleanDemo(), request);
         else if (id?.startsWith("example-")) {
           const index = sites.indexOf(id.slice(8));
           if (index >= 0) load(demo(index));
         } else if (id && id !== "example" && account) {
           location.replace("/dashboard");
           return;
-        }
+        } else load(demo(), request);
         if (params.has("tour")) {
           window.history.replaceState(
             null,
@@ -209,12 +274,14 @@ export default function Studio({ account }: { account?: Account }) {
         if (params.has("practice")) open("practice");
         const view = params.get("view");
         if (view && tabs.some(([t]) => t === view)) show(view);
-        chat(window.innerWidth > 840);
+        chat(!!request || window.innerWidth > 840);
         theme(localStorage.getItem("numa-theme") === "light");
       })
       .catch(() =>
         fail("Local storage unavailable. Export your data before leaving."),
       );
+    // Opening a document again when load changes would discard the conversation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account]);
   function update(b: Doc) {
     // Each experiment gets its own saved document on first edit.
@@ -223,6 +290,7 @@ export default function Studio({ account }: { account?: Account }) {
       id: b.updated ? b.id : crypto.randomUUID(),
       updated: timestamp(),
     };
+    latest.current = next;
     setBook(next);
     report("Saving…");
     window.history.replaceState(
@@ -261,31 +329,6 @@ export default function Studio({ account }: { account?: Account }) {
       });
     show(t);
   }
-  function go(step: Step) {
-    const next = defaults(rows);
-    if (profile.find((c) => c.name === step.column)?.numeric)
-      next.y = step.column;
-    if (next.x === next.y)
-      next.x =
-        profile.find((c) => c.numeric && c.name !== next.y)?.name || next.y;
-    if (step.action === "Compare groups") {
-      next.kind = "Group means";
-      if (step.column && step.column !== next.y) next.group = step.column;
-    }
-    if (
-      step.action === "Fit model" &&
-      profile.find((c) => c.name === next.x)?.date
-    )
-      next.x = profile.find((c) => c.numeric && c.name !== next.y)?.name || "";
-    set(next);
-    show(
-      step.action === "Fit model"
-        ? "Model"
-        : step.action === "Simulate mean"
-          ? "Simulation"
-          : "Explore",
-    );
-  }
   function startTour() {
     remember();
     invite(false);
@@ -316,15 +359,15 @@ export default function Studio({ account }: { account?: Account }) {
           {
             at: "case",
             title: "A practice study to learn on",
-            text: "These three hospital files contain five planted mistakes. Review fix shows you the repair for each one, and you decide whether to apply it.",
+            text: "These three hospital files contain five planted mistakes. Ask Numa to fix them all, or use Review fix to go one at a time.",
             tab: "Explore",
           },
         ]
       : []),
     {
       at: "tabs",
-      title: "Six ways to look at one table",
-      text: "Chart draws it. Table lists every row. Check finds gaps. Predict tests a pattern. Estimate shows how sure an average is. History lets you go back.",
+      title: "Seven ways to look at one table",
+      text: "Chart draws it. Table lists every row. Check finds gaps. Predict tests a pattern. Estimate shows how sure an average is. History lets you go back. Trace shows how Numa worked.",
       tab: "Explore",
     },
     {
@@ -335,8 +378,8 @@ export default function Studio({ account }: { account?: Account }) {
     },
     {
       at: "assistant",
-      title: "Ask for a change",
-      text: "Pick a suggestion or type what you want. Numa shows which rows would change and waits. Nothing happens until you press Apply.",
+      title: "Ask Numa",
+      text: "Say what you need in your own words, even several things at once. Numa works out the steps, shows its plan and waits. Your data only changes when you press Apply.",
       tab: "Explore",
       assistant: true,
     },
@@ -356,7 +399,7 @@ export default function Studio({ account }: { account?: Account }) {
       at: "help",
       title: "That’s everything",
       text: unfinished
-        ? "Now try it: press Review fix on the first problem. You can replay this tour from Help at any time."
+        ? "Now try it: press “Ask Numa to fix this”. You can replay this tour from Help at any time."
         : "You can replay this tour from Help at any time.",
       tab: "Explore",
     },
@@ -423,6 +466,7 @@ export default function Studio({ account }: { account?: Account }) {
             onClick={async () => {
               await saved();
               logout();
+              forgetConnection();
               location.replace("/");
             }}
           >
@@ -483,7 +527,7 @@ export default function Studio({ account }: { account?: Account }) {
           onClick={() => chat(!assistant)}
         >
           <Sparkles size={16} />
-          Assistant
+          Ask Numa
         </button>
       </nav>
       {invited && !touring && (
@@ -530,7 +574,7 @@ export default function Studio({ account }: { account?: Account }) {
               {[
                 [book.sources.length, "Files"],
                 [rows.length, "Rows"],
-                [profile.length, "Columns"],
+                [dataFields(rows).length, "Columns"],
                 [blanks, "Empty cells"],
               ].map(([v, l]) => (
                 <button
@@ -553,6 +597,11 @@ export default function Studio({ account }: { account?: Account }) {
               review={(pending) => {
                 update({ ...book, pending });
                 chat(true);
+              }}
+              ask={(request) => {
+                if (book.pending) update({ ...book, pending: null });
+                chat(true);
+                agent?.send(request);
               }}
               test={() => navigate("Model")}
             />
@@ -633,6 +682,14 @@ export default function Studio({ account }: { account?: Account }) {
                 </div>
               </article>
             )}
+            {tab === "Trace" && (
+              <Trace
+                agent={agent}
+                selected={traced}
+                select={trace}
+                ask={() => chat(true)}
+              />
+            )}
             {tab === "History" && (
               <article>
                 <h2>Version history</h2>
@@ -682,17 +739,27 @@ export default function Studio({ account }: { account?: Account }) {
           </div>
         </main>
         {assistant && (
-          <Assistant
-            guided={!!book.study && problems.some((p) => p.open(rows) > 0)}
-            key={book.id + ":" + book.versions.length}
+          <AgentPanel
+            agent={agent}
             rows={rows}
+            versions={book.versions}
+            light={light}
             pending={book.pending}
             save={(pending) => update({ ...book, pending })}
+            apply={(step, next) => revision(describeStep(step), next, step)}
             close={() => chat(false)}
-            go={go}
-            apply={(step, next) =>
-              revision(step.action + " " + step.column, next, step)
-            }
+            enlarge={(config) => {
+              set(config);
+              show("Explore");
+            }}
+            trace={(id) => {
+              trace(id);
+              show("Trace");
+            }}
+            restart={() => {
+              update({ ...book, agent: undefined });
+              begin();
+            }}
           />
         )}
       </div>
@@ -721,6 +788,8 @@ export default function Studio({ account }: { account?: Account }) {
               ...base,
               sources: [...base.sources, ...sources],
             });
+            if (modal !== "append") begin();
+            chat(true);
           }}
         />
       )}

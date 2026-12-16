@@ -36,13 +36,14 @@ Choose **Help** in the workspace or on the dashboard. Ten short steps point at e
 | Predict | Test whether one column can predict another |
 | Estimate | See how far an average could be off |
 | History | Go back to an earlier version |
+| Trace | See every step the agent took |
 
 ### Clean the sample study
 
 Three hospitals each measured average glucose and A1C for 28 synthetic participants. The question is whether an A1C result means the same average glucose at every site. The files can't answer it as received.
 
 1. Choose **Try sample data** on the homepage, or **Three hospitals** on the dashboard. The practice study lists five problems. The table has 89 rows for 84 people, and the average A1C is −28%.
-2. Select **Review fix**. The assistant shows the proposed step, the affected rows and the new row count. Apply it, then repeat for each problem. The order matters: stray spaces hide the repeated rows until they are trimmed.
+2. Select **Ask Numa to fix this**. Numa proposes five steps in order and shows the rows each one affects. Clear any you don't want, then apply the rest. To go one at a time, use **Review fix** instead. The order matters: stray spaces hide the repeated rows until they are trimmed.
 3. Check the result: 84 rows, three sites, an average A1C of 7.5% and seven results that are truly missing. Leave those blank. Filling them would invent readings.
 4. Select **Test it**, then **Predict** with rows grouped by Site. It trains on North and West, then predicts East.
 5. Open **History** to restore any earlier version. Edited copies remain under **Workflows** in this browser.
@@ -54,7 +55,7 @@ Three hospitals each measured average glucose and A1C for 28 synthetic participa
 | Import measurements | Select multiple CSV, TSV, delimited TXT, XLSX, flat JSON arrays, JSONL, NDJSON or Parquet files. Open “My files have extra lines above the column names” to skip introductory rows. Review each worksheet. | UTF-8 text. CSV supports comma, tab, semicolon and pipe. Excel reads visible populated sheets and cached formula results. Keep the original file, including metadata, formatting, hidden sheets and formula definitions. No native proprietary binary, image, XML, old XLS or arbitrary nested format support. |
 | Stack tables | Map synonymous headers to one name. Review suggested proportional conversions for matching names with units in brackets or parentheses. Confirm before adding the batch. | Supported families include force, pressure, length, time, mass and glucose concentration. Converting mmol/L to mg/dL depends on the substance, so it works only for columns that name glucose. Unit symbols are case-sensitive. Do not assume a shared name implies the same calibration, test conditions or measurement protocol. Offset conversions and units stored per row require separate preparation. |
 | Join metadata | Choose Add files, supply one metadata table and choose Match. Pick the shared ID. Check unmatched and unused counts. | Exact text matches. Keeps all left records, requires a unique nonempty right ID. Repeated metadata joins need a future lineage extension. Keep leading zeros as text, especially in Excel. |
-| Clean | Open the assistant. Try “Treat -999 as missing in A1C (%)” or “Convert Glucose (mmol/L) to Glucose (mg/dL)” on the sample study. Use “Choose from all cleaning steps” for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
+| Clean | Select **Ask Numa** and say what you want. Try “Clean this up, then compare A1C by site” on the sample study. Choose “Or do one cleaning step by hand” for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
 | Chart | Choose the columns and how to color them. Compare dots, a line over time, the average per group and the spread of values. Download the plot as SVG. | The automatic chart is a heuristic using field types. Pooled and within-group correlations describe linear association. Averages can conceal uneven sample counts. A line connects sorted values and cannot establish causal effects. |
 | Predict | Choose one numeric column to use and one to predict. Compare linear regression and random forest using the same grouping field. Export predictions and results. | Last 20% of distinct groups by first occurrence, rounded up, form a single holdout. With no group, split rows in input order. Missing or invalid pairs and missing group labels are excluded. Maximum 5,000 training rows for the forest. These are exploratory comparisons. |
 | Estimate | Choose the column to average and how to group rows. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example sites are too few for reliable inference. |
@@ -75,13 +76,45 @@ The standalone Numa-Lab.html artifact is a local build with embedded dependencie
 
 Local limits apply before hosting. Select up to 16 files totaling 12 MB per batch. The combined table is limited to 30,000 rows and 500,000 cells. A single source supports 120 fields. XLSX and Parquet have additional expansion checks. Large version histories can consume browser quota. This release assumes trusted, non-sensitive inputs in a private browser profile. Avoid simultaneous edits from multiple tabs.
 
-### Optional hosted planner
+### How the agent works
 
-Configure the web environment from apps/web/.env.example. Enable email links and Google in Supabase and configure authorized redirects. Set the public URL and anonymous key at build time. Keep the OpenAI credential and comma-separated Supabase user ID allowlist on the server. Optionally configure the Langfuse keys and base URL. Never use a privileged key as a public browser variable.
+Each request runs a LangGraph loop in the browser with three nodes.
 
-The local prompt parser recognizes a bounded vocabulary. The remote planner sends the instruction and field names to a direct OpenAI model via LangChain. A LangGraph workflow proposes and validates a single action. The same local preview and approval path applies. A clarification asks the user to refine the text. Langfuse instrumentation records a planner span and action category when enabled. No table rows are supplied by the planner code. The user can still type sensitive content into the prompt.
+| Node | What happens |
+| --- | --- |
+| Think | The planner picks the next tool, or answers. The planner is a model when one is connected, and built-in rules otherwise. |
+| Act | The tool runs against the table in the browser: look at the table, find problems, get rows, summarize, chart, test a prediction or estimate an average. |
+| Review | The graph pauses for a person. Proposed changes need approval and questions need an answer. The pause survives a reload. |
 
-The cloud path remains unverified against live credentials. Before wider use, test sign-in and revocation, approved and denied requests, malformed responses, network timeouts, prompt injection in field names and trace redaction. The current limiter is per process. Install a shared rate limiter and operator budget cap before enabling broad access. Supabase login authorizes cloud planning only. It is independent from local profiles.
+A plan that doesn't fit the table goes back to the planner, up to twice per request, before anyone sees it. A request can't change the table without approval. Approved steps become versions in **History**.
+
+### Connect a model
+
+Select the model name under the message box. **Sign in with OpenRouter** connects an OpenRouter account and starts on its free models. **Or paste an API key** accepts OpenAI, Claude, Gemini, Groq and OpenRouter keys, checks the key and lists its models.
+
+The key is saved only in that browser, for the current tab unless you choose **Remember it on this device**. Signing out of Numa removes it. Each request passes the key through Numa's server to a fixed provider address. The server doesn't store, log or trace it.
+
+Claude doesn't allow other apps to use a Claude subscription login, and ChatGPT sign-in for hosted sites is limited to selected partners. Both need an API key instead.
+
+### Share a model with visitors
+
+Configure the web environment from `apps/web/.env.example`. Without `OPENAI_API_KEY` there is no shared model, and the agent uses built-in rules until a visitor connects their own.
+
+For a setup that can't cost anything, use an OpenRouter account with no credit and set `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and `NUMA_MODEL=openrouter/free`. OpenRouter allows 50 free model requests a day, or 1,000 once the account has bought $10 of credit. One request to Numa uses about two to six. When the limit runs out, Numa says so and offers a visitor's own model or built-in rules.
+
+| Setting | Effect |
+| --- | --- |
+| `OPENAI_API_KEY` | The server's model credential. It is never sent to the browser. |
+| `NUMA_MODEL` | Model name. It must support tool calls. |
+| `OPENAI_BASE_URL` | Another server that follows the OpenAI API, such as a local one. |
+| `NUMA_AGENT_PUBLIC=true` | Lets every visitor use the model. Set a hard spending limit with the provider first. |
+| `NUMA_AI_USER_IDS` with the Supabase settings | Limits the model to approved accounts. Enable email links and Google in Supabase, and configure authorized redirects. |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Sends one trace per request: timings, tool names and token counts. |
+| `LANGFUSE_CAPTURE_CONTENT=true` | Also records messages and tool results, which can include cell values. |
+
+With a model connected, the server receives your messages, column names, summaries and a few example rows. The full table stays in the browser. Column names and cell values are treated as untrusted data, and every change still needs approval.
+
+The agent has been tested end to end with a small local model, Gemma 4 E4B, and a stand-in for the Langfuse collector. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. It hasn't been tested with a real account at any provider, a live Langfuse project or Supabase sign-in. The request limit is per server instance. Supabase sign-in authorizes the model only and is independent of local profiles.
 
 ## Next delivery milestones
 

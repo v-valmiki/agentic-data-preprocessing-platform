@@ -1,3 +1,4 @@
+import { calculate } from "./formula";
 import { conversion } from "./units";
 export type Row = Record<string, string>;
 export type Source = {
@@ -198,6 +199,14 @@ export function combine(
     );
   return { rows, unmatched, unused };
 }
+// Renaming a unit in brackets without converting would mislabel every reading.
+function conversionNeeded(from: string, to: string) {
+  try {
+    return conversion(from, to) !== null;
+  } catch {
+    return true;
+  }
+}
 export const actions = [
   "Trim whitespace",
   "Remove exact duplicates",
@@ -205,6 +214,11 @@ export const actions = [
   "Fill blanks",
   "Mark missing",
   "Convert units",
+  "Replace value",
+  "Rename column",
+  "Remove column",
+  "Calculate column",
+  "Keep rows where",
   "Filter equals",
   "Sort ascending",
   "Sort descending",
@@ -216,14 +230,46 @@ export const actions = [
   "Simulate mean",
 ] as const;
 export type Action = (typeof actions)[number];
-export type Step = { action: Action; column: string; value: string };
+// "to" is the replacement for Replace value. Other actions ignore it.
+export type Step = {
+  action: Action;
+  column: string;
+  value: string;
+  to?: string;
+};
 export const cleaning = actions.slice(0, actions.indexOf("Show trends"));
 export const globalOps = actions.slice(0, 2);
-export function transform(rows: Row[], { action, column, value }: Step) {
-  const fields = keys(rows).filter(
-    (c) => ![origin, line, "Lookup file", "Lookup record"].includes(c),
-  );
-  if (!globalOps.includes(action) && !fields.includes(column))
+const provenance = [origin, line, "Lookup file", "Lookup record"];
+export const dataFields = (rows: Row[]) =>
+  keys(rows).filter((c) => !provenance.includes(c));
+export function comparison(text: string) {
+  const m = text.trim().match(/^(>=|<=|!=|=|>|<)\s*(.+)$/);
+  if (!m) throw Error("Write a comparison such as >= 5 or != West.");
+  const [, sign, target] = m,
+    limit = num(target);
+  if (/[<>]/.test(sign) && !Number.isFinite(limit))
+    throw Error("Compare with a number, such as >= 5.");
+  return (cell = "") => {
+    if (missing(cell)) return false;
+    const n = num(cell);
+    if (sign === ">") return n > limit;
+    if (sign === "<") return n < limit;
+    if (sign === ">=") return n >= limit;
+    if (sign === "<=") return n <= limit;
+    const same =
+      Number.isFinite(n) && Number.isFinite(limit)
+        ? n === limit
+        : cell.trim() === target.trim();
+    return sign === "=" ? same : !same;
+  };
+}
+export function transform(rows: Row[], { action, column, value, to }: Step) {
+  const fields = dataFields(rows);
+  if (
+    !globalOps.includes(action) &&
+    action !== "Calculate column" &&
+    !fields.includes(column)
+  )
     throw Error("Choose a data column first.");
   const seen = new Set<string>();
   switch (action) {
@@ -262,6 +308,49 @@ export function transform(rows: Row[], { action, column, value }: Step) {
       return rows.map((r) =>
         r[column]?.trim() === value.trim() ? { ...r, [column]: "" } : r,
       );
+    case "Replace value":
+      if (!value.trim()) throw Error("Enter the value to replace.");
+      if (!to?.trim())
+        throw Error("Enter the new value. To empty cells, use Mark missing.");
+      return rows.map((r) =>
+        r[column]?.trim() === value.trim() ? { ...r, [column]: to } : r,
+      );
+    case "Rename column": {
+      const name = safe(value.trim());
+      if (fields.includes(name))
+        throw Error("A column named “" + name + "” already exists.");
+      if (conversionNeeded(column, name))
+        throw Error("That changes the unit. Use Convert units instead.");
+      return rows.map(
+        (r) =>
+          Object.fromEntries(
+            Object.entries(r).map(([k, v]) => [k === column ? name : k, v]),
+          ) as Row,
+      );
+    }
+    case "Remove column":
+      if (fields.length < 2) throw Error("Keep at least one column.");
+      return rows.map((r) => {
+        const rest = { ...r };
+        delete rest[column];
+        return rest;
+      });
+    case "Calculate column": {
+      const name = safe(column.trim());
+      if (fields.includes(name))
+        throw Error("A column named “" + name + "” already exists.");
+      if (fields.length >= 120)
+        throw Error("The table has 120 columns already.");
+      const run = calculate(value, fields);
+      return rows.map((r) => {
+        const n = run((c) => num(r[c]));
+        return { ...r, [name]: Number.isFinite(n) ? scaled(n) : "" };
+      });
+    }
+    case "Keep rows where": {
+      const keep = comparison(value);
+      return rows.filter((r) => keep(r[column]));
+    }
     case "Convert units": {
       const factor = fields.includes(value) ? conversion(column, value) : null;
       if (!factor) throw Error("Choose a column in a compatible unit.");

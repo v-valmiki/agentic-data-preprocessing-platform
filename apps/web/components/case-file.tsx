@@ -5,10 +5,12 @@ import type { Row, Step } from "@/lib/lab";
 export function CaseFile({
   rows,
   review,
+  ask,
   test,
 }: {
   rows: Row[];
   review: (step: Step) => void;
+  ask: (request: string) => void;
   test: () => void;
 }) {
   const left = problems.map((p) => p.open(rows));
@@ -38,11 +40,21 @@ export function CaseFile({
               "All five problems are fixed. Every earlier version is still in History."
             ) : (
               <>
-                <b>What to do:</b> press Review fix, read the change in the
-                Assistant panel, then press Apply.
+                <b>What to do:</b> ask Numa to fix everything and approve its
+                plan, or press Review fix to go one at a time.
               </>
             )}
           </p>
+          {next >= 0 && (
+            <button
+              className="primary"
+              onClick={() =>
+                ask("Clean this up, then chart A1C against glucose by site")
+              }
+            >
+              Ask Numa to fix this
+            </button>
+          )}
           <dl>
             <div>
               <dt>Rows in the table</dt>

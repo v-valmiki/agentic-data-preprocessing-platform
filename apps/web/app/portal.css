@@ -218,6 +218,46 @@
   & .hub header {
     padding: 14px 5vw;
   }
+  & .askbar {
+    margin: 26px 0 40px;
+    padding: 18px;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+    & h2 {
+      margin: 0 0 10px;
+    }
+    & textarea {
+      display: block;
+      width: 100%;
+      padding: 10px 0;
+      border: 0;
+      outline: none;
+      resize: none;
+      background: none;
+      color: var(--ink);
+      font: inherit;
+      font-size: 17px;
+    }
+    & .pair {
+      margin: 8px 0 0;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    & label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    & select {
+      margin: 0;
+      width: auto;
+      min-width: 0;
+    }
+  }
+  & .askbar:focus-within {
+    border-color: var(--accent);
+  }
   & .person {
     margin-left: 10px;
     color: var(--muted);

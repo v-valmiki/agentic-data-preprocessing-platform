@@ -2,17 +2,54 @@
 
 [![CI](https://github.com/v-valmiki/agentic-data-preprocessing-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/v-valmiki/agentic-data-preprocessing-platform/actions/workflows/ci.yml)
 
-**Combine messy lab files into one dataset you can check, without writing a script.**
+**Tell an agent what you need from your messy lab files. It plans the cleaning, waits for your approval, then charts and tests the result.**
 
 [Open the app](https://numa.vineelvalmiki.com) · [Try the sample study](https://numa.vineelvalmiki.com/workspace?document=example&sample=1) (no account or upload needed) · [Workspace guide](docs/lab-studio.md)
 
-![The Numa workspace after cleaning: A1C rises with average glucose at all three sample hospitals](docs/images/workspace.jpg)
+![Numa after one request: the agent’s steps, the approved plan and a chart of A1C against glucose](docs/images/workspace.jpg)
 
 ## Why it exists
 
 Labs export the same measurement with different headers, units and sample IDs. Combining those files usually means a one-off script that nobody else can review. Many AI tools write that script for you and run it, which makes the result no easier to trust.
 
 Numa limits both people and models to a fixed set of operations. Each one is previewed, approved and recorded, and the source rows are never changed.
+
+## The agent
+
+Ask for something like “Clean this up, then show me how A1C relates to glucose.” Numa looks at the table, finds the problems, proposes one ordered plan and stops. You approve all or part of it. It then checks its own work and draws the chart.
+
+```mermaid
+flowchart LR
+    ask([Your request]) --> think[Think<br/>choose the next step]
+    think -->|needs a fact, chart or test| act[Act<br/>use a tool on the table]
+    act --> think
+    think -->|wants to change data| review[Review<br/>wait for your approval]
+    review --> think
+    think --> answer([Answer])
+```
+
+| Part | What it does here |
+| --- | --- |
+| **LangGraph** | Runs the loop above in the browser, next to the data. It pauses for approval and can resume after a reload. |
+| **LangChain** | Gives the model nine tools and streams its replies through one server route, so the key never reaches the browser. |
+| **Langfuse** | Records one trace per request with timings, tool names and token counts. Recording content is off by default. |
+
+The **Trace** tab shows every step of every request: what went in, what came out and how long it took.
+
+![The Trace tab, with the think, act and review steps of one request](docs/images/trace.jpg)
+
+### Choose a model
+
+| Option | Who pays | How |
+| --- | --- | --- |
+| OpenRouter sign-in | The visitor, or nobody with free models | One click in the message box. No API key to copy. |
+| Pasted API key | The visitor | OpenAI, Claude, Gemini, Groq or OpenRouter |
+| Shared model | The site owner | Set on the server. A free OpenRouter model works. |
+| Built-in rules | Nobody | Always available |
+
+A visitor's key is saved only in their browser, for the current tab unless they choose to keep it. It passes through Numa's server with each request and isn't stored, logged or traced there. Free models may keep what they receive and train on it, so Numa warns against sending private data.
+
+**Without a model**, the same loop, tools, approvals and trace run on built-in rules. They understand common requests such as “compare A1C by site”, and nothing leaves the browser. The message box always shows which one is planning.
 
 ## The sample study
 
@@ -36,7 +73,7 @@ The data is synthetic and describes no real person. The problem is real: the [Na
 
 - **Import** CSV, TSV, XLSX, JSON, JSONL and Parquet, several files at a time.
 - **Combine** files by mapping headers, converting units such as mmol/L to mg/dL for glucose, and joining sample metadata. Unmatched and duplicate keys are reported before you commit.
-- **Clean** with plain-English requests or exact controls. Every change is previewed and can be rolled back.
+- **Clean** by asking, or with exact controls: fix units, missing codes, spaces and repeats, calculate new columns, rename, replace and filter. Every change is previewed and can be rolled back.
 - **Analyze** with charts, a linear regression and random forest comparison on held-out groups, and bootstrap intervals.
 - **Export** the data, or an audit file containing the sources and full history.
 
@@ -49,7 +86,8 @@ The workspace runs in the browser and stores its data in IndexedDB.
 | Decision | Reason |
 | --- | --- |
 | The model proposes a typed operation, never code | Proposals can be validated, previewed and rejected |
-| The optional remote planner sends the instruction and field names, not table rows | Measurements stay in the browser |
+| Tools run in the browser. The model receives messages, column names, summaries and a few example rows | The full table never leaves the browser |
+| A plan that doesn’t fit the table goes back to the model before you see it | You only review steps that can run |
 | Evaluation holds out whole groups, such as a hospital | Random row splits leak information between related samples |
 | Unit conversions need confirmation | A matching name doesn't prove a matching measurement |
 
@@ -61,6 +99,10 @@ Requires Node 22+ and pnpm 10.14.0.
 pnpm install --frozen-lockfile
 pnpm --filter web dev
 ```
+
+You can connect your own model from the message box without any setup. To share one with every visitor, copy `apps/web/.env.example` to `apps/web/.env.local` and set `OPENAI_API_KEY` and `NUMA_AGENT_PUBLIC=true`. Any server that follows the OpenAI API works through `OPENAI_BASE_URL`, including a local one such as LM Studio.
+
+`NUMA_AGENT_PUBLIC` lets every visitor use that key. If it can spend money, set a hard spending limit with the provider first. The example file shows a free setup.
 
 Run the tests with `pnpm --filter web test`. CI also type-checks, lints and builds the web app, and tests both Python services.
 
@@ -82,7 +124,8 @@ Numa is under active development. Use it with non-sensitive data and keep your o
 
 - A batch can hold up to 16 files and 12 MB. A combined table can hold up to 30,000 rows.
 - Work is saved in one browser profile and doesn't sync between devices.
-- The remote planner hasn't been verified against live credentials. The local command parser needs no account.
+- The agent has been tested with a small local model, Gemma 4 E4B. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. None of these has been tested with a real account, and neither has Langfuse.
+- The request limit applies per server instance, so it doesn't replace a spending limit.
 
 ## License
 

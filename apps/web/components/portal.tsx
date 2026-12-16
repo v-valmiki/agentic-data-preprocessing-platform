@@ -23,6 +23,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { forgetConnection } from "@/lib/agent/connection";
 import { active, signIn, logout, guest, type Account } from "@/lib/accounts";
 import { recent, persist } from "@/lib/files";
 import { num, type Book } from "@/lib/lab";
@@ -270,7 +271,9 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
     [only, filter] = useState(false),
     [error, fail] = useState(""),
     [loading, wait] = useState(true),
-    [importing, open] = useState(false);
+    [importing, open] = useState(false),
+    [request, ask] = useState(""),
+    [target, aim] = useState("example");
   const storage = "numa-favorites-" + account.id;
   useEffect(() => {
     recent(account)
@@ -312,6 +315,7 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
         <button
           onClick={() => {
             logout();
+            forgetConnection();
             location.replace("/");
           }}
         >
@@ -335,6 +339,53 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
             New workflow
           </button>
         </div>
+        <form
+          className="askbar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!request.trim()) return;
+            sessionStorage.setItem("numa-ask", request.trim());
+            location.assign(
+              "/workspace?document=" + encodeURIComponent(target),
+            );
+          }}
+        >
+          <h2>What do you want to do with your data?</h2>
+          <textarea
+            aria-label="What do you want to do with your data?"
+            placeholder="Clean this up, then show me how A1C relates to glucose"
+            maxLength={2000}
+            rows={2}
+            value={request}
+            onChange={(e) => ask(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <div className="pair">
+            <label>
+              Use
+              <select value={target} onChange={(e) => aim(e.target.value)}>
+                <option value="example">Sample: three hospitals</option>
+                {items.slice(0, 20).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="primary" disabled={!request.trim()}>
+              Ask Numa <ArrowRight size={16} />
+            </button>
+          </div>
+        </form>
         <section>
           <div className="pair">
             <h2>Clean up a sample study</h2>
@@ -566,6 +617,7 @@ export default function Portal({
         timeout = window.setTimeout(
           () => {
             logout();
+            forgetConnection();
             location.replace("/");
           },
           Math.max(0, a.expires - Date.now()),

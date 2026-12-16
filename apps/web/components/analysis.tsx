@@ -41,7 +41,15 @@ export function Select({
     </label>
   );
 }
-function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
+export function Chart({
+  option,
+  light,
+  small = false,
+}: {
+  option: EChartsOption;
+  light: boolean;
+  small?: boolean;
+}) {
   const el = useRef<HTMLDivElement>(null),
     instance = useRef<ECharts | null>(null);
   useEffect(() => {
@@ -85,12 +93,14 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
           itemHeight: 9,
           type: "scroll",
         },
-        grid: { top: 53, bottom: 65, left: 78, right: 30 },
+        grid: small
+          ? { top: 34, bottom: 50, left: 62, right: 14 }
+          : { top: 53, bottom: 65, left: 78, right: 30 },
         tooltip: { trigger: "item", renderMode: "richText" },
         dataZoom: [{ type: "inside", zoomOnMouseWheel: "ctrl" }],
         ...option,
         xAxis: { ...axis, ...option.xAxis },
-        yAxis: { ...axis, nameGap: 52, ...option.yAxis },
+        yAxis: { ...axis, nameGap: small ? 42 : 52, ...option.yAxis },
       });
       observer = new ResizeObserver(() => plot.resize());
       observer.observe(el.current);
@@ -101,9 +111,9 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
       instance.current?.dispose();
       instance.current = null;
     };
-  }, [option, light]);
+  }, [option, light, small]);
   return (
-    <div className="plot">
+    <div className={"plot" + (small ? " small" : "")}>
       <div ref={el} className="canvas" />
       <button
         className="svg"

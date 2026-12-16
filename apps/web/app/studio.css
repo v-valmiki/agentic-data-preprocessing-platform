@@ -5,7 +5,7 @@
   --edge: #2a3242;
   --frame: #4a5568;
   --ink: #f6f8ff;
-  --muted: #a2acbd;
+  --muted: #b3bccb;
   --accent: #8abaff;
   --tint: #111d33;
   --green: #59d9c6;
@@ -16,7 +16,7 @@
   color: var(--ink);
   min-height: 100vh;
   font:
-    14px/1.5 NumaGeist,
+    15px/1.55 NumaGeist,
     Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
@@ -42,9 +42,9 @@
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  /* The pixel font is for headings and big numbers. Everything else is plain. */
   & h1,
-  & h2,
-  & h3 {
+  & h2 {
     font-family: var(--pixel);
     font-weight: 400;
   }
@@ -55,24 +55,25 @@
     margin: 5px 0;
   }
   & h2 {
-    font-size: 18px;
+    font-size: 20px;
     letter-spacing: -0.02em;
   }
   & h3 {
-    font-size: 15px;
-    margin: 20px 0 10px;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 22px 0 10px;
   }
   & p {
     margin: 12px 0 17px;
     color: var(--muted);
-    font-size: 13.5px;
+    font-size: 15px;
     line-height: 1.6;
   }
   & svg {
     flex-shrink: 0;
   }
   & small {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--muted);
     font-weight: 400;
   }
@@ -104,8 +105,8 @@
   & button {
     justify-content: center;
     white-space: nowrap;
-    font-family: var(--pixel);
-    font-size: 13px;
+    font-size: 15px;
+    font-weight: 500;
     transition: background 0.15s;
   }
   & button:hover,
@@ -150,6 +151,8 @@
   }
   & .mark {
     padding: 0 4px;
+    font-family: var(--pixel);
+    font-weight: 400;
     font-size: 22px;
   }
   & .logo {
@@ -168,8 +171,8 @@
     margin: 0 4px;
   }
   & .title {
-    font-family: var(--pixel);
-    font-size: 15px;
+    font-weight: 600;
+    font-size: 16px;
     padding: 4px 6px;
     max-width: 32vw;
     width: 290px;
@@ -213,7 +216,7 @@
     min-height: calc(100vh - 113px);
   }
   & .split {
-    grid-template-columns: minmax(0, 1fr) 314px;
+    grid-template-columns: minmax(0, 1fr) 340px;
   }
   & main {
     padding: 26px clamp(16px, 2.6vw, 48px);
@@ -225,8 +228,7 @@
   }
   & .eyebrow {
     margin: 0;
-    font-family: var(--pixel);
-    font-size: 12px;
+    font-size: 14px;
     color: var(--accent);
     text-transform: none;
   }
@@ -295,7 +297,7 @@
   }
   & .hint p {
     margin: 5px 0;
-    font-size: 13px;
+    font-size: 14.5px;
   }
   & .hint button {
     padding: 3px 0;
@@ -311,7 +313,7 @@
     min-width: 0;
   }
   & label {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     display: block;
     min-width: 0;
@@ -325,9 +327,9 @@
     background: var(--surface);
     border: 1px solid var(--frame);
     color: var(--ink);
-    font-size: 13px;
+    font-size: 15px;
     display: block;
-    padding: 8px;
+    padding: 9px;
     margin-top: 5px;
     width: 100%;
   }
@@ -363,9 +365,9 @@
     background: var(--tint);
     color: var(--ink);
     border-radius: 0;
-    padding: 12px 15px;
+    padding: 14px 16px;
     margin: 0;
-    font-size: 13px;
+    font-size: 15px;
   }
   & .note svg {
     color: var(--accent);
@@ -376,7 +378,7 @@
     flex-wrap: wrap;
   }
   & .files button {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     overflow-wrap: anywhere;
     white-space: normal;
@@ -430,7 +432,7 @@
     width: 100%;
     white-space: nowrap;
     text-align: left;
-    font-size: 13px;
+    font-size: 14.5px;
   }
   & td,
   & th {
@@ -446,8 +448,7 @@
     top: 0;
     color: var(--muted);
     background: var(--surface);
-    font-family: var(--pixel);
-    font-weight: 400;
+    font-weight: 600;
   }
   & tr:hover td {
     background: var(--tint);
@@ -509,7 +510,7 @@
   }
   & summary {
     cursor: pointer;
-    font-family: var(--pixel);
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
   & .mapping {
@@ -518,7 +519,7 @@
     align-items: center;
     gap: 7px;
     margin: 15px 0;
-    font-size: 13px;
+    font-size: 14.5px;
     overflow-wrap: anywhere;
   }
   & .case {
@@ -528,12 +529,12 @@
     margin: 17px 0 12px;
   }
   & .case summary {
-    padding: 15px 0;
-    font-size: 16px;
+    padding: 16px 0;
+    font-size: 17px;
   }
   & .case summary span {
     float: right;
-    font-size: 13px;
+    font-size: 15px;
     color: var(--accent);
   }
   & .case > div {
@@ -556,7 +557,7 @@
     margin: 0 0 16px;
   }
   & .case dt {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--muted);
   }
   & .case dd {
@@ -578,7 +579,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 56px;
+    min-height: 50px;
     border-top: 1px solid var(--edge);
     padding: 7px 0;
   }
@@ -599,6 +600,81 @@
   }
   & .case [data-done="true"] > span {
     color: var(--green);
+  }
+  & .metrics strong {
+    white-space: nowrap;
+  }
+  & .about {
+    margin: 4px 0 14px;
+    font-size: 16px;
+  }
+  & .case .how {
+    border-left: 3px solid var(--accent);
+    padding-left: 14px;
+    color: var(--ink);
+  }
+  & .case [data-done="true"] b {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  & h3:focus {
+    outline: none;
+  }
+  & .invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 22px;
+    background: var(--tint);
+    border-bottom: 1px solid var(--edge);
+  }
+  & .invite p {
+    margin: 0 8px 0 0;
+    color: var(--ink);
+  }
+  & .tour {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    color: var(--ink);
+    background: transparent;
+  }
+  & .tour::backdrop {
+    background: transparent;
+  }
+  & .spot {
+    position: fixed;
+    outline: 2px solid var(--accent);
+    box-shadow: 0 0 0 200vmax #05070bc9;
+  }
+  & .spot.whole {
+    inset: 0;
+    outline: 0;
+    background: #05070bc9;
+  }
+  & .card {
+    position: fixed;
+    width: min(400px, calc(100vw - 32px));
+    padding: 20px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+  }
+  & .card h2 {
+    margin: 4px 0 8px;
+    outline: none;
+  }
+  & .card p {
+    margin: 0 0 18px;
+    font-size: 16px;
+    color: var(--ink);
   }
   & [role="alert"] {
     color: #fa8e74;
@@ -623,7 +699,7 @@
   }
   .studio header { flex-wrap: wrap; }
   .studio .split {
-    grid-template-columns: minmax(0, 1fr) 288px;
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 }
 @media (max-width: 840px) {
@@ -637,6 +713,10 @@
   .studio header {
     flex-wrap: wrap;
     padding: 9px;
+    gap: 4px;
+  }
+  .studio header button {
+    padding-inline: 8px;
   }
   .studio nav {
     padding: 7px;
@@ -644,9 +724,9 @@
     grid-template-columns: repeat(3, 1fr);
   }
   .studio nav button {
-    padding: 6px 0;
+    padding: 9px 0;
     gap: 4px;
-    font-size: 12px;
+    font-size: 14px;
     margin: 0;
   }
   .studio nav .spacer {
@@ -659,7 +739,8 @@
   .studio .split aside .suggest {
     display: none;
   }
-  .studio .split aside > h3:first-of-type {
+  .studio .split aside > .suggest + h3,
+  .studio .split aside > h3:has(+ .suggest) {
     display: none;
   }
   .studio .split aside .compose {
@@ -683,11 +764,14 @@
   .studio .metrics > * {
     padding: 7px;
   }
-  .studio .metrics small {
-    font-family: NumaGeist, Arial, sans-serif;
+  .studio .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio .wide {
+    display: none;
   }
   .studio small {
-    font-size: 11px;
+    font-size: 13px;
   }
   .studio h1 {
     font-size: 24px;
@@ -710,6 +794,16 @@
   }
   .studio .controls label {
     min-width: 40%;
+  }
+}
+@media (min-width: 841px) {
+  /* The change being reviewed stays in view while the page scrolls. */
+  .studio .split aside {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow: auto;
   }
 }
 @media (max-width: 1250px) {

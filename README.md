@@ -18,9 +18,9 @@ Numa limits both people and models to a fixed set of operations. Each one is pre
 
 Three hospitals each measured average glucose and A1C for 28 people, then sent their files. Stacked as received, the table says the average A1C is −28%, which is impossible.
 
-![The same study as received, with five faults listed and an average A1C of −28%](docs/images/workspace-before.jpg)
+![The same study as received, with five problems listed and an average A1C of −28%](docs/images/workspace-before.jpg)
 
-| Planted fault | What it does | Fix |
+| Planted problem | What it does | Fix |
 | --- | --- | --- |
 | West reports glucose in mmol/L, the others in mg/dL | West disappears from the chart | Convert units |
 | Some site names end in a space | Three hospitals become five | Trim whitespace |
@@ -30,7 +30,7 @@ Three hospitals each measured average glucose and A1C for 28 people, then sent t
 
 After five approved steps, 89 rows become 84 people and the average A1C is 7.5%. A model that never saw East then predicts its A1C results to within 0.3 points on average.
 
-The data is synthetic and describes no real person. The problem is real: the [National COVID Cohort Collaborative](https://doi.org/10.1093/jamia/ocac054) had to harmonize lab units across 55 data partners, with units absent from many records. The values follow the [published relationship between A1C and average glucose](https://doi.org/10.2337/dc08-0545). The other faults are common spreadsheet problems added for the exercise, not findings from those papers. This is not medical guidance.
+The data is synthetic and describes no real person. The problem is real: the [National COVID Cohort Collaborative](https://doi.org/10.1093/jamia/ocac054) had to harmonize lab units across 55 data partners, with units absent from many records. The values follow the [published relationship between A1C and average glucose](https://doi.org/10.2337/dc08-0545). The other problems are common spreadsheet problems added for the exercise, not findings from those papers. This is not medical guidance.
 
 ## What it does
 
@@ -39,6 +39,8 @@ The data is synthetic and describes no real person. The problem is real: the [Na
 - **Clean** with plain-English requests or exact controls. Every change is previewed and can be rolled back.
 - **Analyze** with charts, a linear regression and random forest comparison on held-out groups, and bootstrap intervals.
 - **Export** the data, or an audit file containing the sources and full history.
+
+New here? Choose **Help** in the workspace for a one-minute tour.
 
 The workspace runs in the browser and stores its data in IndexedDB.
 

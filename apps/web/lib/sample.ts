@@ -88,15 +88,16 @@ const count = (rows: Row[], column: string, value: string) =>
 // In the order they should be fixed: padded names hide the repeated rows.
 export const problems: Problem[] = [
   {
-    title: "West measures glucose in mmol/L",
+    title: "West used a different glucose unit",
     detail:
-      "Its 28 readings sit in a separate column, so West is missing from the chart.",
+      "West reported mmol/L and the others mg/dL. Until they match, West is missing from the chart.",
     step: { action: "Convert units", column: glucoseWest, value: glucose },
     open: (rows) => rows.filter((r) => !missing(r[glucoseWest])).length,
   },
   {
-    title: "Site names hide stray spaces",
-    detail: "“West” and “West ” count as two hospitals. Three sites become five.",
+    title: "Some site names have extra spaces",
+    detail:
+      "A computer reads “West” and “West ” as two places, so three hospitals look like five.",
     step: { action: "Trim whitespace", column: "", value: "" },
     open: (rows) =>
       rows.filter((r) => fields(r).some(([, v]) => v !== v.trim())).length,
@@ -104,7 +105,7 @@ export const problems: Problem[] = [
   {
     title: "East sent five rows twice",
     detail:
-      "The spaces disguised them. Left in, five participants count double.",
+      "Five people are counted double. The extra spaces were hiding it.",
     step: { action: "Remove exact duplicates", column: "", value: "" },
     open: (rows) => {
       const ids = rows.map((r) => r["Sample ID"]).filter(Boolean);
@@ -112,14 +113,14 @@ export const problems: Problem[] = [
     },
   },
   {
-    title: "North writes −999 for “no result”",
-    detail: "A chart or an average treats it as a real A1C reading.",
+    title: "North typed −999 when there was no result",
+    detail: "The average treats −999 as a real test result.",
     step: { action: "Mark missing", column: a1c, value: "-999" },
     open: (rows) => count(rows, a1c, "-999"),
   },
   {
-    title: "West writes NA instead",
-    detail: "Same meaning, different code. Both should simply be blank.",
+    title: "West typed NA when there was no result",
+    detail: "It means the same thing. Both should simply be empty.",
     step: { action: "Mark missing", column: a1c, value: "NA" },
     open: (rows) => count(rows, a1c, "NA"),
   },

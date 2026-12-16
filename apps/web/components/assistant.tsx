@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Sparkles, ChevronRight, X, LockKeyhole } from "lucide-react";
 import {
   actions,
@@ -21,7 +21,31 @@ async function auth() {
   const { createClient } = await import("@supabase/supabase-js");
   return createClient(url!, anon!).auth;
 }
+const meaning: Partial<Record<Step["action"], string>> = {
+  "Trim whitespace": "Removes spaces before and after the text in every cell.",
+  "Remove exact duplicates":
+    "Removes rows that repeat another row exactly and keeps the first. Check first: two identical rows can be two real measurements.",
+  "Drop blank rows":
+    "Removes rows where this column is empty. Zeros and text codes stay.",
+  "Fill blanks":
+    "Writes the same value into every empty cell of this column. Only use it when you know the value.",
+  "Mark missing":
+    "Empties cells that hold a code such as −999 or NA. The rest of each row stays as it is.",
+  "Convert units":
+    "Converts every reading to the other unit, then removes the old column.",
+  "Filter equals": "Keeps only the rows that match this value.",
+  "Keep first per key": "Keeps the first row for each value in this column.",
+  "Keep last per key": "Keeps the last row for each value in this column.",
+};
+const ideas = [
+  ["Show a trend", "Show trends"],
+  ["Compare groups", "Compare groups"],
+  ["Remove repeated rows", "Remove exact duplicates"],
+  ["Predict a column", "Fit a model"],
+  ["Estimate an average", "Simulate the mean"],
+];
 type Props = {
+  guided?: boolean;
   rows: Row[];
   close: () => void;
   go: (s: Step) => void;
@@ -29,7 +53,15 @@ type Props = {
   save: (s: Step | null) => void;
   pending?: Step | null;
 };
-export function Assistant({ rows, close, go, apply, save, pending }: Props) {
+export function Assistant({
+  rows,
+  close,
+  go,
+  apply,
+  save,
+  pending,
+  guided,
+}: Props) {
   const [text, write] = useState(""),
     [reply, respond] = useState(""),
     [cloud, toggle] = useState(false),
@@ -39,6 +71,11 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
     fields = keys(rows).filter(
       (h) => ![line, origin, "Lookup file", "Lookup record"].includes(h),
     );
+  const change = useRef<HTMLHeadingElement>(null),
+    reviewing = !!step;
+  useEffect(() => {
+    if (reviewing) change.current?.focus();
+  }, [reviewing]);
   const gaps = fields
     .map((column) => ({
       column,
@@ -112,10 +149,10 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
     ? rows.filter((r) => JSON.stringify(after.get(id(r))) !== JSON.stringify(r))
     : [];
   return (
-    <aside>
+    <aside data-tour="assistant">
       <div className="flex">
         <Sparkles className="accent" size={19} />
-        <h2>Numa assistant</h2>
+        <h2>Assistant</h2>
         <button
           aria-label="Close assistant"
           className="spacer icon"
@@ -126,8 +163,8 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
       </div>
       <p>
         {cloud
-          ? "Cloud planner receives your prompt and column names. Omit sensitive information."
-          : "Local commands · Your data stays in this browser."}
+          ? "Your request and column names go to the cloud planner. Leave out anything sensitive."
+          : "Ask for a change here. Nothing happens until you approve it, and your data stays in this browser."}
       </p>
       {url && anon && (
         <details>
@@ -184,75 +221,73 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
       )}
       {!step && (
         <>
-          {gaps?.n > 0 && (
+          {gaps?.n > 0 && !guided && (
             <div className="hint">
               <b>
-                {gaps.n} blanks in {gaps.column}
+                {gaps.n} empty cells in {gaps.column}
               </b>
               <p>
-                Check whether these are missing readings or fields absent from a
-                source.
+                If a result is truly missing, it’s fine to leave it empty. You
+                can also remove those rows.
               </p>
               <button
                 onClick={() =>
                   save({
-                    action: "Fill blanks",
+                    action: "Drop blank rows",
                     column: gaps.column,
                     value: "",
                   })
                 }
               >
-                Review blanks <ChevronRight size={14} />
+                See the rows <ChevronRight size={14} />
               </button>
             </div>
           )}
-          <h3>What would you like to do?</h3>
-          {[
-            "Explain trends",
-            "Compare groups",
-            "Remove exact duplicates",
-            "Fit a model",
-            "Simulate the mean",
-          ].map((t) => (
+          <h3>Pick something to do</h3>
+          {ideas.map(([label, t]) => (
             <button
               className="suggest"
               disabled={busy}
               key={t}
               onClick={() => ask(t)}
             >
-              {t}
+              {label}
               <ChevronRight size={15} />
             </button>
           ))}
         </>
       )}
-      <div className="compose">
-        <textarea
-          maxLength={1500}
-          value={text}
-          placeholder="Ask about this dataset…"
-          onChange={(e) => write(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !busy) {
-              e.preventDefault();
-              ask(text);
-            }
-          }}
-        />
-        <div className="flex">
-          <small>
-            <LockKeyhole size={12} /> {cloud ? "Cloud" : "Local"}
-          </small>
-          <button
-            className="primary spacer"
-            aria-label="Ask Numa"
-            disabled={busy || !text.trim()}
-            onClick={() => ask(text)}
-          >
-            <ArrowUp size={17} />
-          </button>
+      {!step && <h3>Or type a request</h3>}
+      {!step && (
+        <div className="compose">
+          <textarea
+            maxLength={1500}
+            value={text}
+            placeholder="Example: remove repeated rows"
+            aria-label="Type a request"
+            onChange={(e) => write(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !busy) {
+                e.preventDefault();
+                ask(text);
+              }
+            }}
+          />
+          <div className="flex">
+            <small>
+              <LockKeyhole size={12} /> {cloud ? "Cloud" : "Local"}
+            </small>
+            <button
+              className="primary spacer"
+              aria-label="Ask Numa"
+              disabled={busy || !text.trim()}
+              onClick={() => ask(text)}
+            >
+              <ArrowUp size={17} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {reply && <p aria-live="polite">{reply}</p>}
       {!step ? (
         <button
@@ -261,23 +296,26 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
             save({ action: "Trim whitespace", column: "", value: "" })
           }
         >
-          Choose a cleaning step
+          Choose from all cleaning steps
         </button>
       ) : (
         <>
-          <h3>Review change</h3>
+          <h3 ref={change} tabIndex={-1}>
+            Check this change
+          </h3>
           <Select
-            label="Operation"
+            label="Cleaning step"
             value={step.action}
             list={cleaning}
             onChange={(v) => save({ ...step, action: v as Step["action"] })}
           />
+          {meaning[step.action] && <p>{meaning[step.action]}</p>}
           {!globalOps.includes(step.action) && (
             <Select
               label="Which column?"
               value={step.column}
               list={fields}
-              empty="Choose a field"
+              empty="Choose a column"
               onChange={(column) => save({ ...step, column })}
             />
           )}
@@ -286,7 +324,7 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
               label="Convert into"
               value={step.value}
               list={fields.filter((f) => f !== step.column)}
-              empty="Choose a field"
+              empty="Choose a column"
               onChange={(value) => save({ ...step, value })}
             />
           )}
@@ -307,52 +345,42 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
               Identical replicates may be real. Keep the first in input order.
             </p>
           )}
-          {step.action === "Convert units" && (
-            <p>
-              Multiply each reading into the target unit, then remove the old
-              column.
-            </p>
-          )}
-          {step.action === "Mark missing" && (
-            <p>Blank out this code. The rest of each row stays as it is.</p>
-          )}
-          {step.action === "Drop blank rows" && (
-            <p>
-              Remove records with a blank in this field. Zero and text codes are
-              preserved.
-            </p>
-          )}
           {problem && <p>{problem}</p>}
           {preview && (
             <>
               <h3>
-                {rows.length} → {preview.length} rows
+                {preview.length === rows.length
+                  ? changes.length + " rows will change"
+                  : rows.length - preview.length + " rows will be removed"}
               </h3>
               <small>
-                {changes.length} changed or removed · Version retained
+                {rows.length} rows now, {preview.length} after. You can undo
+                this in History.
               </small>
               {changes.slice(0, 4).map((r) => {
                 const next = after.get(id(r)),
-                  c = fields.find((f) => next && (r[f] ?? "") !== (next[f] ?? ""));
+                  c = fields.find(
+                    (f) => next && (r[f] ?? "") !== (next[f] ?? ""),
+                  );
                 return (
                   <p key={id(r)}>
-                    {r[origin]} #{r[line]} ·{" "}
+                    {r[origin].split(" · ")[0]}, row {r[line]}:{" "}
                     {c && next
                       ? step.action === "Convert units"
                         ? r[step.column] + " → " + next[step.value]
                         : c +
                           " “" +
-                          (r[c] || "blank") +
+                          (r[c] || "empty") +
                           "” → “" +
-                          (next[c] || "blank") +
+                          (next[c] || "empty") +
                           "”"
-                      : "Remove row"}
+                      : "removed"}
                   </p>
                 );
               })}
               {step.action.startsWith("Sort") && (
                 <p>
-                  First values ·{" "}
+                  First values:{" "}
                   {preview
                     .slice(0, 4)
                     .map((r) => r[step.column])
@@ -370,12 +398,12 @@ export function Assistant({ rows, close, go, apply, save, pending }: Props) {
                   );
                 }}
               >
-                Apply to {rows.length} rows
+                Apply this change
               </button>
             </>
           )}
           <button className="full" onClick={() => save(null)}>
-            Discard proposal
+            Cancel
           </button>
         </>
       )}

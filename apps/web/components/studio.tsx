@@ -27,12 +27,13 @@ import {
   type Book,
   type Step,
 } from "@/lib/lab";
-import { cleanDemo, demo, sites } from "@/lib/sample";
+import { cleanDemo, demo, problems, sites } from "@/lib/sample";
 import { CaseFile } from "./case-file";
 import { errorMessage } from "@/lib/statistics";
 import { exportBook, recent, persist, saved } from "@/lib/files";
 import { logout, type Account } from "@/lib/accounts";
-import { LogOut } from "lucide-react";
+import { CircleHelp, LogOut } from "lucide-react";
+import { Tour, type Stop } from "./tour";
 import { Analysis, defaults, Select } from "./analysis";
 import { Importer } from "./importer";
 import { Assistant } from "./assistant";
@@ -44,6 +45,31 @@ const tabs = [
   ["Simulation", FlaskConical],
   ["History", History],
 ] as const;
+const labels: Record<string, [string, string]> = {
+  Explore: [
+    "Chart",
+    "Draw your table. Choose the columns and Numa explains what it sees.",
+  ],
+  Data: [
+    "Table",
+    "Read and search every row. To change something, use the Assistant.",
+  ],
+  Quality: [
+    "Check",
+    "See what each column holds and where results are missing.",
+  ],
+  Model: ["Predict", "Test whether one column can predict another."],
+  Simulation: ["Estimate", "See how far an average could be off."],
+  History: ["History", "Go back to any earlier version of the table."],
+};
+const seen = "numa-tour";
+function remember() {
+  try {
+    localStorage.setItem(seen, "1");
+  } catch {
+    // Without storage the invitation simply shows again.
+  }
+}
 type Doc = Book & { pending?: Step | null };
 const sample = demo();
 const timestamp = () => new Date().getTime();
@@ -64,8 +90,8 @@ function Table({ rows }: { rows: Row[] }) {
     <article>
       <div className="controls">
         <input
-          aria-label="Find records"
-          placeholder="Search all fields"
+          aria-label="Search the table"
+          placeholder="Search the table"
           value={term}
           onChange={(e) => {
             search(e.target.value);
@@ -73,7 +99,7 @@ function Table({ rows }: { rows: Row[] }) {
           }}
         />
         <Select
-          label="View source"
+          label="From file"
           list={Array.from(new Set(rows.map((r) => r[origin])))}
           value={filter}
           empty="All files"
@@ -82,7 +108,7 @@ function Table({ rows }: { rows: Row[] }) {
             move(0);
           }}
         />
-        <small>{visible.length} records · View only</small>
+        <small>{visible.length} rows</small>
       </div>
       <div className="scroll">
         <table>
@@ -131,9 +157,11 @@ export default function Studio({ account }: { account?: Account }) {
     [light, theme] = useState(false),
     [assistant, chat] = useState(true),
     [error, fail] = useState(""),
-    [status, report] = useState("Synthetic example"),
+    [status, report] = useState("Practice data"),
     [config, set] = useState(() => defaults(sample.versions[0].rows)),
-    [query, search] = useState("");
+    [query, search] = useState(""),
+    [touring, tour] = useState(false),
+    [invited, invite] = useState(false);
   const current = book.versions.at(-1)!,
     rows = current.rows,
     profile = columns(rows),
@@ -144,7 +172,7 @@ export default function Studio({ account }: { account?: Account }) {
     show("Explore");
     open("");
     fail("");
-    report(b.updated ? "Saved locally" : "Synthetic example");
+    report(b.updated ? "Saved in this browser" : "Practice data");
     window.history.replaceState(
       null,
       "",
@@ -168,6 +196,15 @@ export default function Studio({ account }: { account?: Account }) {
           location.replace("/dashboard");
           return;
         }
+        if (params.has("tour")) {
+          window.history.replaceState(
+            null,
+            "",
+            "?document=" + (id || "example"),
+          );
+          remember();
+          tour(true);
+        } else invite(!localStorage.getItem(seen));
         if (params.has("new")) open("new");
         if (params.has("practice")) open("practice");
         const view = params.get("view");
@@ -196,7 +233,7 @@ export default function Studio({ account }: { account?: Account }) {
     persist(next, false, account)
       .then(() => {
         library((prev) => [next, ...prev.filter((d) => d.id !== next.id)]);
-        report("Saved locally");
+        report("Saved in this browser");
       })
       .catch(() => {
         report("Unsaved");
@@ -249,8 +286,102 @@ export default function Studio({ account }: { account?: Account }) {
           : "Explore",
     );
   }
+  function startTour() {
+    remember();
+    invite(false);
+    open("");
+    tour(true);
+  }
+  const unfinished = !!book.study && problems.some((p) => p.open(rows) > 0);
+  const stops: Stop[] = [
+    {
+      title: "Welcome to Numa",
+      text: "Numa joins several messy files into one table, helps you fix the mistakes, and keeps a record of every change. This tour takes about a minute.",
+      tab: "Explore",
+    },
+    {
+      at: "files",
+      title: "Bring in your files",
+      text: "Add files puts more files into this table. To start fresh with your own data, choose New at the top. Your files stay in this browser.",
+      tab: "Explore",
+    },
+    {
+      at: "numbers",
+      title: "Your table at a glance",
+      text: "How many files, rows, columns and empty cells you have. A row count that looks wrong is often the first clue that something needs fixing.",
+      tab: "Explore",
+    },
+    ...(book.study
+      ? [
+          {
+            at: "case",
+            title: "A practice study to learn on",
+            text: "These three hospital files contain five planted mistakes. Review fix shows you the repair for each one, and you decide whether to apply it.",
+            tab: "Explore",
+          },
+        ]
+      : []),
+    {
+      at: "tabs",
+      title: "Six ways to look at one table",
+      text: "Chart draws it. Table lists every row. Check finds gaps. Predict tests a pattern. Estimate shows how sure an average is. History lets you go back.",
+      tab: "Explore",
+    },
+    {
+      at: "view",
+      title: "Draw a chart",
+      text: "Choose what goes left to right, bottom to top, and how to color it. The sentence below the chart explains what it shows.",
+      tab: "Explore",
+    },
+    {
+      at: "assistant",
+      title: "Ask for a change",
+      text: "Pick a suggestion or type what you want. Numa shows which rows would change and waits. Nothing happens until you press Apply.",
+      tab: "Explore",
+      assistant: true,
+    },
+    {
+      at: "view",
+      title: "Undo anything",
+      text: "History keeps every version of your table. Restore an earlier one whenever you change your mind.",
+      tab: "History",
+    },
+    {
+      at: "export",
+      title: "Take the result with you",
+      text: "Download the finished table for Excel or another tool. The audit file also records every step you took.",
+      tab: "Explore",
+    },
+    {
+      at: "help",
+      title: "That’s everything",
+      text: unfinished
+        ? "Now try it: press Review fix on the first problem. You can replay this tour from Help at any time."
+        : "You can replay this tour from Help at any time.",
+      tab: "Explore",
+    },
+  ];
   return (
     <div className={"studio" + (light ? " light" : "")}>
+      {touring && (
+        <Tour
+          stops={stops}
+          visit={(stop) => {
+            if (stop.tab) show(stop.tab);
+            if (stop.assistant) chat(true);
+          }}
+          last={unfinished ? "Try it" : "Done"}
+          close={() => {
+            tour(false);
+            show("Explore");
+            window.setTimeout(() =>
+              document
+                .querySelector(unfinished ? '[data-tour="case"]' : "header")
+                ?.scrollIntoView({ block: "center" }),
+            );
+          }}
+        />
+      )}
       <header>
         <button
           className="mark"
@@ -298,13 +429,17 @@ export default function Studio({ account }: { account?: Account }) {
             <LogOut size={17} />
           </button>
         )}
+        <button data-tour="help" onClick={startTour}>
+          <CircleHelp size={18} />
+          Help
+        </button>
         <button
-          className="icon"
-          title="Workflows"
+          title="Your workflows"
           aria-label="Workflows"
           onClick={() => open("library")}
         >
           <FolderOpen size={18} />
+          <span className="wide">Workflows</span>
         </button>
         <button
           className="icon"
@@ -319,23 +454,28 @@ export default function Studio({ account }: { account?: Account }) {
         </button>
         <button onClick={() => open("new")}>
           <Plus size={16} />
-          Import
+          New<span className="wide"> workflow</span>
         </button>
-        <button className="primary" onClick={() => open("export")}>
+        <button
+          className="primary"
+          data-tour="export"
+          onClick={() => open("export")}
+        >
           <Download size={16} />
-          Export
+          Download
         </button>
       </header>
-      <nav>
+      <nav data-tour="tabs" aria-label="Views">
         {tabs.map(([t, Icon]) => (
           <button
             key={t}
+            title={labels[t][1]}
             aria-pressed={tab === t}
             className={t === tab ? "active" : ""}
             onClick={() => navigate(t)}
           >
             <Icon size={16} />
-            {t}
+            {labels[t][0]}
           </button>
         ))}
         <button
@@ -346,6 +486,22 @@ export default function Studio({ account }: { account?: Account }) {
           Assistant
         </button>
       </nav>
+      {invited && !touring && (
+        <div className="invite">
+          <p>New to Numa? A one-minute tour shows what everything does.</p>
+          <button className="primary" onClick={startTour}>
+            Start the tour
+          </button>
+          <button
+            onClick={() => {
+              invite(false);
+              remember();
+            }}
+          >
+            No thanks
+          </button>
+        </div>
+      )}
       {error && (
         <button role="alert" onClick={() => fail("")}>
           {error} ×
@@ -356,163 +512,167 @@ export default function Studio({ account }: { account?: Account }) {
           <div className="flex heading">
             <div>
               <small className="eyebrow">
-                <Layers3 size={15} /> Unified table / v
-                {book.versions.length}
+                <Layers3 size={15} /> Version {book.versions.length}
+                {current.title && ": " + current.title}
               </small>
               <h1>{book.title || "Untitled study"}</h1>
             </div>
             <button className="spacer" onClick={() => open("examples")}>
               <FlaskConical size={15} /> Examples
             </button>
-            <button onClick={() => open("append")}>
+            <button data-tour="files" onClick={() => open("append")}>
               <Plus size={15} />
               Add files
             </button>
           </div>
-          <div className="metrics">
-            {[
-              [book.sources.length, "Sources"],
-              [rows.length, "Records"],
-              [profile.length, "Fields"],
-              [blanks, "Blank cells"],
-            ].map(([v, l]) => (
-              <button
-                key={l}
-                onClick={() =>
-                  l === "Sources"
-                    ? open("sources")
-                    : navigate(l === "Records" ? "Data" : "Quality")
-                }
-              >
-                <small>{l}</small>
-                <strong>{v}</strong>
-              </button>
-            ))}
-          </div>
-          {book.study && (
+          {tab === "Explore" && (
+            <div className="metrics" data-tour="numbers">
+              {[
+                [book.sources.length, "Files"],
+                [rows.length, "Rows"],
+                [profile.length, "Columns"],
+                [blanks, "Empty cells"],
+              ].map(([v, l]) => (
+                <button
+                  key={l}
+                  onClick={() =>
+                    l === "Files"
+                      ? open("sources")
+                      : navigate(l === "Rows" ? "Data" : "Quality")
+                  }
+                >
+                  <small>{l}</small>
+                  <strong>{v}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === "Explore" && book.study && (
             <CaseFile
               rows={rows}
               review={(pending) => {
                 update({ ...book, pending });
                 chat(true);
-                if (window.innerWidth <= 840) window.scrollTo({ top: 0 });
               }}
               test={() => navigate("Model")}
             />
           )}
-          {["Explore", "Model", "Simulation"].includes(tab) && (
-            <Analysis
-              key={
-                book.id + tab + book.versions.length + JSON.stringify(config)
-              }
-              rows={rows}
-              config={config}
-              set={set}
-              light={light}
-              mode={tab}
-            />
-          )}
-          {tab === "Data" && (
-            <Table key={book.id + book.versions.length} rows={rows} />
-          )}
-          {tab === "Quality" && (
-            <article>
-              <h2>Field quality</h2>
-              <p>
-                Blank cells exclude text codes such as NA. Inspect mixed fields
-                before modeling.
-              </p>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Field",
-                        "Type",
-                        "Unique",
-                        "Blanks",
-                        "Complete",
-                        "Range",
-                      ].map((c) => (
-                        <th key={c}>{c}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {profile.map((c) => (
-                      <tr key={c.name}>
-                        <td>{c.name}</td>
-                        <td>
-                          {c.numeric
-                            ? c.invalid
-                              ? "Mixed · " + c.invalid + " excluded"
-                              : "Number"
-                            : c.date
-                              ? "Date"
-                              : "Text"}
-                        </td>
-                        <td>{c.unique}</td>
-                        <td>{c.blank}</td>
-                        <td>
-                          <meter
-                            value={rows.length - c.blank}
-                            max={rows.length}
-                          />{" "}
-                          {((1 - c.blank / rows.length) * 100).toFixed(1)}%
-                        </td>
-                        <td>
-                          {c.numeric
-                            ? fmt(Math.min(...c.numbers)) +
-                              " – " +
-                              fmt(Math.max(...c.numbers))
-                            : "—"}
-                        </td>
+          <div data-tour="view">
+            <p className="about">{labels[tab][1]}</p>
+            {["Explore", "Model", "Simulation"].includes(tab) && (
+              <Analysis
+                key={
+                  book.id + tab + book.versions.length + JSON.stringify(config)
+                }
+                rows={rows}
+                config={config}
+                set={set}
+                light={light}
+                mode={tab}
+              />
+            )}
+            {tab === "Data" && (
+              <Table key={book.id + book.versions.length} rows={rows} />
+            )}
+            {tab === "Quality" && (
+              <article>
+                <h2>Check each column</h2>
+                <p>
+                  Look for empty cells, and for number columns that contain
+                  words or codes such as NA.
+                </p>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "Column",
+                          "Contains",
+                          "Different values",
+                          "Empty",
+                          "Filled in",
+                          "Lowest to highest",
+                        ].map((c) => (
+                          <th key={c}>{c}</th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-          )}
-          {tab === "History" && (
-            <article>
-              <h2>Version history</h2>
-              <p>
-                Restoring creates a new version. Earlier records remain
-                available.
-              </p>
-              {book.versions
-                .map((v, i) => (
-                  <div className="item" key={i}>
-                    <div>
-                      <b>
-                        v{i + 1} · {v.title}
-                      </b>
-                      <p>
-                        {v.rows.length} rows ·{" "}
-                        {v.at ? new Date(v.at).toLocaleString() : "Example"}
-                      </p>
+                    </thead>
+                    <tbody>
+                      {profile.map((c) => (
+                        <tr key={c.name}>
+                          <td>{c.name}</td>
+                          <td>
+                            {c.numeric
+                              ? c.invalid
+                                ? "Numbers, except " + c.invalid
+                                : "Numbers"
+                              : c.date
+                                ? "Dates"
+                                : "Text"}
+                          </td>
+                          <td>{c.unique}</td>
+                          <td>{c.blank}</td>
+                          <td>
+                            <meter
+                              value={rows.length - c.blank}
+                              max={rows.length}
+                            />{" "}
+                            {((1 - c.blank / rows.length) * 100).toFixed(1)}%
+                          </td>
+                          <td>
+                            {c.numeric
+                              ? fmt(Math.min(...c.numbers)) +
+                                " – " +
+                                fmt(Math.max(...c.numbers))
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            )}
+            {tab === "History" && (
+              <article>
+                <h2>Version history</h2>
+                <p>
+                  Every change is saved as a version. Restoring one adds it as
+                  the newest, so nothing is lost.
+                </p>
+                {book.versions
+                  .map((v, i) => (
+                    <div className="item" key={i}>
+                      <div>
+                        <b>
+                          v{i + 1} · {v.title}
+                        </b>
+                        <p>
+                          {v.rows.length} rows ·{" "}
+                          {v.at ? new Date(v.at).toLocaleString() : "Example"}
+                        </p>
+                      </div>
+                      {i < book.versions.length - 1 ? (
+                        <button
+                          onClick={() =>
+                            revision("Restored v" + (i + 1), v.rows, {
+                              restore: i + 1,
+                            })
+                          }
+                        >
+                          Restore
+                        </button>
+                      ) : (
+                        <small>Current</small>
+                      )}
                     </div>
-                    {i < book.versions.length - 1 ? (
-                      <button
-                        onClick={() =>
-                          revision("Restored v" + (i + 1), v.rows, {
-                            restore: i + 1,
-                          })
-                        }
-                      >
-                        Restore
-                      </button>
-                    ) : (
-                      <small>Current</small>
-                    )}
-                  </div>
-                ))
-                .reverse()}
-            </article>
-          )}
+                  ))
+                  .reverse()}
+              </article>
+            )}
+          </div>
           <div className="flex files">
-            <small>Sources</small>
+            <small>Files in this table</small>
             {book.sources.map((s, i) => (
               <button key={i} onClick={() => open("sources")}>
                 <FileSpreadsheet size={14} />
@@ -523,6 +683,7 @@ export default function Studio({ account }: { account?: Account }) {
         </main>
         {assistant && (
           <Assistant
+            guided={!!book.study && problems.some((p) => p.open(rows) > 0)}
             key={book.id + ":" + book.versions.length}
             rows={rows}
             pending={book.pending}
@@ -578,8 +739,8 @@ export default function Studio({ account }: { account?: Account }) {
                   : modal === "library"
                     ? "Your workflows"
                     : modal === "export"
-                      ? "Export version " + book.versions.length
-                      : "Source lineage"}
+                      ? "Download version " + book.versions.length
+                      : "Files in this table"}
               </h2>
               <button className="spacer" onClick={() => open("")}>
                 Close
@@ -692,9 +853,8 @@ export default function Studio({ account }: { account?: Account }) {
             {modal === "export" && (
               <>
                 <p>
-                  Current table includes provenance. Spreadsheet CSV and TSV
-                  guard against formulas. The audit JSON includes original
-                  source values and all versions.
+                  Choose a format. Every row says which file it came from. The
+                  audit file also holds your original values and every version.
                 </p>
                 {["csv", "tsv", "xlsx", "json", "parquet", "audit.json"].map(
                   (f) => (

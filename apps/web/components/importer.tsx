@@ -1,11 +1,6 @@
 import { useState } from "react";
 import { Upload, ArrowRight, X, FileSpreadsheet } from "lucide-react";
-import {
-  combine,
-  keys,
-  type Source,
-  type Row,
-} from "@/lib/lab";
+import { combine, keys, type Source, type Row } from "@/lib/lab";
 import { exampleSources } from "@/lib/sample";
 import { suggestUnits } from "@/lib/units";
 import { readFile } from "@/lib/files";
@@ -104,21 +99,19 @@ export function Importer({
         </div>
         {practice && (
           <p className="hint">
-            Three synthetic hospital exports are ready. North and East report
-            glucose in mg/dL. West uses mmol/L. Select the alignment suggestion
-            below, then check for 89 rows and one glucose field. The other
-            faults are waiting in the workspace.
+            Three made-up hospital files are ready to join. West reported
+            glucose in a different unit. Press the Convert button below to fix
+            that, then scroll down and press Join these files.
           </p>
         )}
         <p>
-          Choose tables with a single header row. Keep IDs as text. Files stay
-          in this browser.
+          Choose files whose first row holds the column names. They stay in this
+          browser.
         </p>
         <details>
-          <summary>Instrument headers</summary>
+          <summary>My files have extra lines above the column names</summary>
           <label>
-            Skip introductory lines before the header in the next delimited
-            files or populated rows in each Excel sheet
+            Lines to skip before the column names. Set this before adding files.
             <input
               aria-label="Skip introductory rows"
               type="number"
@@ -136,8 +129,8 @@ export function Importer({
             />
           </label>
           <small>
-            Skipped metadata stays in the original file. Preserve the original
-            separately.
+            Numa doesn’t keep the skipped lines, so hold on to the original
+            file.
           </small>
         </details>
         <label
@@ -170,7 +163,11 @@ export function Importer({
           <>
             <div className="controls">
               <Select
-                label="Combine by"
+                label="How to join"
+                names={{
+                  Stack: "Stack: add the rows of each file below the last",
+                  Lookup: "Match: add columns from a second file by ID",
+                }}
                 list={["Stack", "Lookup"]}
                 value={mode}
                 onChange={(m) => {
@@ -180,9 +177,9 @@ export function Importer({
               />
               {mode === "Lookup" && (
                 <Select
-                  label="Shared ID"
+                  label="ID found in both"
                   list={shared}
-                  empty="Choose a key"
+                  empty="Choose a column"
                   value={key}
                   onChange={choose}
                 />
@@ -190,10 +187,9 @@ export function Importer({
             </div>
             <p>
               {mode === "Stack"
-                ? "Append records. Identical target names share a column. Other fields stay separate."
-                : "Enrich the first table with one unique lookup per key. All left rows survive."}{" "}
-              Check units before aligning names. Multipliers are for
-              proportional conversions only, such as glucose in mmol/L × 18.0156 → mg/dL.
+                ? "Columns with the same name are joined. To join two columns with different names, type the same name for both."
+                : "Every row of the first file stays. Each ID may appear only once in the second file."}{" "}
+              If two files use different units, convert one first.
             </p>
             {suggestUnits(sources, keys(existing)).map(
               ({ index, h, target, factor }) => (
@@ -214,7 +210,8 @@ export function Importer({
                     )
                   }
                 >
-                  Align {sources[index].name} · {h} × {factor} → {target}
+                  Convert {sources[index].name.split(" · ")[0]} from {h} to{" "}
+                  {target} (× {factor})
                 </button>
               ),
             )}
@@ -227,9 +224,9 @@ export function Importer({
                   <FileSpreadsheet size={15} /> {s.name} · {s.rows.length} rows
                 </summary>
                 <div className="mapping">
-                  <small>Original</small>
-                  <small>First example</small>
-                  <small>Target field</small>
+                  <small>Column in file</small>
+                  <small>First value</small>
+                  <small>Name in Numa</small>
                   <small>Multiply by</small>
                   {s.headers.map((h) => (
                     <div key={h} style={{ display: "contents" }}>
@@ -249,7 +246,7 @@ export function Importer({
                   ))}
                 </div>
                 <button onClick={() => set(sources.filter((_, j) => i !== j))}>
-                  Remove source
+                  Remove this file
                 </button>
               </details>
             ))}
@@ -257,13 +254,13 @@ export function Importer({
             {preview && (
               <>
                 <h3>
-                  Preview · {preview.rows.length} rows ·{" "}
-                  {keys(preview.rows).length} fields
+                  Preview: {preview.rows.length} rows,{" "}
+                  {keys(preview.rows).length} columns
                 </h3>
                 {mode === "Lookup" && (
                   <p>
-                    {preview.unmatched} unmatched measurements ·{" "}
-                    {preview.unused} unused lookup keys
+                    {preview.unmatched} rows found no match. {preview.unused}{" "}
+                    IDs in the second file were not used.
                   </p>
                 )}
                 <div className="scroll">
@@ -308,7 +305,7 @@ export function Importer({
                     })
                   }
                 >
-                  Confirm mappings and combine <ArrowRight size={16} />
+                  Join these files <ArrowRight size={16} />
                 </button>
               </>
             )}

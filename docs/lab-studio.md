@@ -24,28 +24,41 @@ The sample study applies these findings to one documented case. [Bradwell et al.
 
 ## What works in this build
 
+### Take the tour
+
+Choose **Help** in the workspace or on the dashboard. Ten short steps point at each part of the screen. Use the buttons or the arrow keys, and press Escape to leave. Numa offers the tour once to new visitors and you can replay it at any time.
+
+| View | What it's for |
+| --- | --- |
+| Chart | See how columns relate |
+| Table | Read and search every row |
+| Check | See what each column holds and where results are missing |
+| Predict | Test whether one column can predict another |
+| Estimate | See how far an average could be off |
+| History | Go back to an earlier version |
+
 ### Clean the sample study
 
 Three hospitals each measured average glucose and A1C for 28 synthetic participants. The question is whether an A1C result means the same average glucose at every site. The files can't answer it as received.
 
-1. Choose **Try sample data** on the homepage, or **Three hospitals** on the dashboard. The case file lists five faults. The table has 89 rows for 84 people, and the average A1C is −28%.
-2. Select **Review fix**. The assistant shows the proposed step, the affected rows and the new row count. Apply it, then repeat for each fault. The order matters: stray spaces hide the repeated rows until they are trimmed.
+1. Choose **Try sample data** on the homepage, or **Three hospitals** on the dashboard. The practice study lists five problems. The table has 89 rows for 84 people, and the average A1C is −28%.
+2. Select **Review fix**. The assistant shows the proposed step, the affected rows and the new row count. Apply it, then repeat for each problem. The order matters: stray spaces hide the repeated rows until they are trimmed.
 3. Check the result: 84 rows, three sites, an average A1C of 7.5% and seven results that are truly missing. Leave those blank. Filling them would invent readings.
-4. Select **Test it** and fit a model grouped by Site. It trains on North and West, then predicts East.
+4. Select **Test it**, then **Predict** with rows grouped by Site. It trains on North and West, then predicts East.
 5. Open **History** to restore any earlier version. Edited copies remain under **Workflows** in this browser.
 
-**Examples** also offers the cleaned study and each hospital's own file. **Practice merging** starts from the three raw tables, so you can convert West's glucose during import instead. The three source names illustrate formats, and the tables are generated in memory. Test actual files through Import.
+**Examples** also offers the cleaned study and each hospital's own file. **Practice joining files** starts from the three raw tables, so you can convert West's glucose during import instead. The three source names illustrate formats, and the tables are generated in memory. Test actual files through **New workflow**.
 
 | Task | How to use it | Boundaries |
 | --- | --- | --- |
-| Import measurements | Select multiple CSV, TSV, delimited TXT, XLSX, flat JSON arrays, JSONL, NDJSON or Parquet files. Open Instrument headers to skip introductory rows. Review each worksheet. | UTF-8 text. CSV supports comma, tab, semicolon and pipe. Excel reads visible populated sheets and cached formula results. Keep the original file, including metadata, formatting, hidden sheets and formula definitions. No native proprietary binary, image, XML, old XLS or arbitrary nested format support. |
+| Import measurements | Select multiple CSV, TSV, delimited TXT, XLSX, flat JSON arrays, JSONL, NDJSON or Parquet files. Open “My files have extra lines above the column names” to skip introductory rows. Review each worksheet. | UTF-8 text. CSV supports comma, tab, semicolon and pipe. Excel reads visible populated sheets and cached formula results. Keep the original file, including metadata, formatting, hidden sheets and formula definitions. No native proprietary binary, image, XML, old XLS or arbitrary nested format support. |
 | Stack tables | Map synonymous headers to one name. Review suggested proportional conversions for matching names with units in brackets or parentheses. Confirm before adding the batch. | Supported families include force, pressure, length, time, mass and glucose concentration. Converting mmol/L to mg/dL depends on the substance, so it works only for columns that name glucose. Unit symbols are case-sensitive. Do not assume a shared name implies the same calibration, test conditions or measurement protocol. Offset conversions and units stored per row require separate preparation. |
-| Join metadata | Choose Add files, supply one metadata table and choose Lookup. Pick the shared ID. Check unmatched and unused counts. | Exact text matches. Keeps all left records, requires a unique nonempty right ID. Repeated metadata joins need a future lineage extension. Keep leading zeros as text, especially in Excel. |
-| Clean | Open the assistant. Try “Treat -999 as missing in A1C (%)” or “Convert Glucose (mmol/L) to Glucose (mg/dL)” on the sample study. Use the operation picker for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
-| Explore | Choose x, measure and group. Compare scatter, line, mean by category and histogram. Download the plot as SVG. | The automatic chart is a heuristic using field types. Pooled and within-group correlations describe linear association. Averages can conceal uneven sample counts. A line connects sorted values and cannot establish causal effects. |
-| Model | Choose one numeric predictor and target. Compare linear regression and random forest using the same grouping field. Export predictions and results. | Last 20% of distinct groups by first occurrence, rounded up, form a single holdout. With no group, split rows in input order. Missing or invalid pairs and missing group labels are excluded. Maximum 5,000 training rows for the forest. These are exploratory comparisons. |
-| Simulate | Choose the measure and independent resampling unit. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example sites are too few for reliable inference. |
-| Export | CSV, TSV, XLSX, JSON, Parquet or full audit JSON. Exported tables include the source name and record ordinal. | Tabular values are kept as text for fidelity. Parquet exports use string columns. CSV and TSV guard formula-like strings. An audit includes source tables and history and should be handled as sensitive. Audit JSON is an inspection artifact, not a restorable backup. |
+| Join metadata | Choose Add files, supply one metadata table and choose Match. Pick the shared ID. Check unmatched and unused counts. | Exact text matches. Keeps all left records, requires a unique nonempty right ID. Repeated metadata joins need a future lineage extension. Keep leading zeros as text, especially in Excel. |
+| Clean | Open the assistant. Try “Treat -999 as missing in A1C (%)” or “Convert Glucose (mmol/L) to Glucose (mg/dL)” on the sample study. Use “Choose from all cleaning steps” for exact controls. | A zero is rarely interchangeable with a missing reading. Reasons for missingness, detection limits and genuine replicates need human judgment. Deduplication can remove real repeat observations. All changes require approval. |
+| Chart | Choose the columns and how to color them. Compare dots, a line over time, the average per group and the spread of values. Download the plot as SVG. | The automatic chart is a heuristic using field types. Pooled and within-group correlations describe linear association. Averages can conceal uneven sample counts. A line connects sorted values and cannot establish causal effects. |
+| Predict | Choose one numeric column to use and one to predict. Compare linear regression and random forest using the same grouping field. Export predictions and results. | Last 20% of distinct groups by first occurrence, rounded up, form a single holdout. With no group, split rows in input order. Missing or invalid pairs and missing group labels are excluded. Maximum 5,000 training rows for the forest. These are exploratory comparisons. |
+| Estimate | Choose the column to average and how to group rows. Run 1,000 seeded bootstrap draws and export the values. | The percentile interval describes uncertainty in a mean under the selected sampling assumptions. It is not a physical simulator. Three example sites are too few for reliable inference. |
+| Download | CSV, TSV, XLSX, JSON, Parquet or full audit JSON. Exported tables include the source name and record ordinal. | Tabular values are kept as text for fidelity. Parquet exports use string columns. CSV and TSV guard formula-like strings. An audit includes source tables and history and should be handled as sensitive. Audit JSON is an inspection artifact, not a restorable backup. |
 | Save and restore | Name a document, reopen from the folder, restore an older table version, or duplicate the workflow. | IndexedDB in the current browser profile. No remote synchronization. Chart controls and model outputs are ephemeral. Export analytical results before switching views. |
 
 ### Local accounts

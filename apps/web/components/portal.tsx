@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import {
+  CircleHelp,
   ArrowRight,
   ArrowUpRight,
   LockKeyhole,
@@ -303,6 +304,10 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
       <header>
         <Brand />
         <span className="spacer" />
+        <a href="/workspace?document=example&tour=1">
+          <CircleHelp size={17} />
+          Help
+        </a>
         <span className="person">{account.name}</span>
         <button
           onClick={() => {
@@ -321,8 +326,8 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
             <p>
               <Monitor size={15} />
               {account.key
-                ? "Saved in your account on this browser"
-                : "Guest workflows are shared in this browser"}
+                ? "Saved to your account, in this browser only"
+                : "Anyone using this browser can open guest workflows"}
             </p>
           </div>
           <button className="primary" onClick={() => open(true)}>
@@ -334,47 +339,49 @@ function Dashboard({ account, ...motion }: { account: Account } & Moving) {
           <div className="pair">
             <h2>Clean up a sample study</h2>
             <a href="/workspace?practice=1">
-              Practice merging <ArrowUpRight size={15} />
+              Practice joining files <ArrowUpRight size={15} />
             </a>
           </div>
           <div className="templates">
-            {["Three hospitals", "North", "West", "East"].map(
-              (name, i) => (
-                <a
-                  key={name}
-                  style={
+            {["Three hospitals", "North", "West", "East"].map((name, i) => (
+              <a
+                key={name}
+                style={
+                  {
+                    "--tone": i ? palette[i - 1] : "var(--ink)",
+                  } as CSSProperties
+                }
+                href={
+                  "/workspace?document=example" + (i ? "-" + sites[i - 1] : "")
+                }
+              >
+                <Plot lab={i - 1} />
+                <div>
+                  <b>{name}</b>
+                  <small>
                     {
-                      "--tone": i ? palette[i - 1] : "var(--ink)",
-                    } as CSSProperties
-                  }
-                  href={
-                    "/workspace?document=example" + (i ? "-" + sites[i - 1] : "")
-                  }
-                >
-                  <Plot lab={i - 1} />
-                  <div>
-                    <b>{name}</b>
-                    <small>
-                      {
-                        [
-                          "89 rows · 5 faults to fix",
-                          "28 rows · CSV",
-                          "28 rows · Excel",
-                          "33 rows · TSV",
-                        ][i]
-                      }
-                    </small>
-                    <ArrowUpRight size={17} />
-                  </div>
-                </a>
-              ),
-            )}
+                      [
+                        "89 rows · 5 problems to fix",
+                        "28 rows · CSV",
+                        "28 rows · Excel",
+                        "33 rows · TSV",
+                      ][i]
+                    }
+                  </small>
+                  <ArrowUpRight size={17} />
+                </div>
+              </a>
+            ))}
           </div>
           <div className="shortcuts">
             <small>Or start from the cleaned study</small>
-            {["Quality", "Model", "Simulation"].map((t) => (
+            {[
+              ["Quality", "Check"],
+              ["Model", "Predict"],
+              ["Simulation", "Estimate"],
+            ].map(([t, label]) => (
               <a key={t} href={"/workspace?document=example-clean&view=" + t}>
-                {t}
+                {label}
                 <ArrowRight size={13} />
               </a>
             ))}

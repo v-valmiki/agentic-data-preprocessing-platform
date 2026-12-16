@@ -18,12 +18,14 @@ export function Select({
   list,
   onChange,
   empty,
+  names = {},
 }: {
   label: string;
   value: string;
   list: string[];
   onChange: (v: string) => void;
   empty?: string;
+  names?: Record<string, string>;
 }) {
   return (
     <label>
@@ -31,7 +33,9 @@ export function Select({
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {empty && <option value="">{empty}</option>}
         {list.map((v) => (
-          <option key={v}>{v}</option>
+          <option key={v} value={v}>
+            {names[v] ?? v}
+          </option>
         ))}
       </select>
     </label>
@@ -46,7 +50,7 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
     Promise.all([
       import("echarts"),
       // Labels are measured once, so the font has to be ready first.
-      document.fonts.load('12px "Departure Mono"').catch(() => null),
+      document.fonts.load("13px NumaGeist").catch(() => null),
     ]).then(([ec]) => {
       if (disposed || !el.current) return;
       const plot = ec.init(el.current, undefined, { renderer: "svg" });
@@ -54,8 +58,8 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
       const ink = light ? "#465467" : "#a2acbd",
         line = light ? "#d9dfe9" : "#2a3242";
       const axis = {
-        axisLabel: { color: ink, hideOverlap: true },
-        nameTextStyle: { color: ink },
+        axisLabel: { color: ink, hideOverlap: true, fontSize: 13 },
+        nameTextStyle: { color: ink, fontSize: 14 },
         splitLine: { lineStyle: { color: line, type: [2, 6] } },
         axisLine: { lineStyle: { color: line } },
         nameLocation: "middle",
@@ -68,13 +72,14 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
         animationDuration: 350,
         aria: { enabled: true },
         textStyle: {
-          fontFamily: "Departure Mono, Consolas, monospace",
+          fontFamily: "NumaGeist, Arial, sans-serif",
+          fontSize: 13,
           color: ink,
         },
         legend: {
           top: 2,
           left: "center",
-          textStyle: { color: ink },
+          textStyle: { color: ink, fontSize: 14 },
           icon: "rect",
           itemWidth: 9,
           itemHeight: 9,
@@ -118,6 +123,8 @@ function Chart({ option, light }: { option: EChartsOption; light: boolean }) {
     </div>
   );
 }
+const short = (n: number) =>
+  n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
 type Config = { x: string; y: string; group: string; kind: string };
 export function defaults(rows: Row[]): Config {
   const profile = columns(rows),
@@ -243,22 +250,29 @@ export function describe(rows: Row[], { x, y, group, kind }: Config) {
       x === y
         ? "Choose different fields for an association."
         : Number.isFinite(r)
-          ? "Across complete observations, " +
-            y +
+          ? y +
             (Math.abs(r) < 0.1
-              ? " shows little linear association with "
+              ? " shows almost no link with "
               : r > 0
-                ? " tends to increase with "
-                : " tends to decrease with ") +
+                ? " tends to rise with "
+                : " tends to fall as ") +
             x +
-            " (Pearson r = " +
+            (r <= -0.1 ? " rises" : "") +
+            (Math.abs(r) < 0.1
+              ? ""
+              : ". The link is " +
+                (Math.abs(r) >= 0.7
+                  ? "strong"
+                  : Math.abs(r) >= 0.4
+                    ? "moderate"
+                    : "weak")) +
+            " (r = " +
             r.toFixed(2) +
-            "). " +
-            (group
-              ? "This pooled estimate may hide differences between groups. "
-              : "") +
-            "Association does not establish cause."
-          : "There is too little variation to estimate a linear relationship.";
+            ", where 1 or −1 is a perfect line and 0 is no link)." +
+            (Math.abs(r) < 0.1
+              ? ""
+              : " That doesn’t prove one causes the other.")
+          : "The values barely change, so there is no link to measure.";
     if (groups.length > 1 && Number.isFinite(r)) {
       const byGroup = groups
         .map((g) => {
@@ -272,10 +286,10 @@ export function describe(rows: Row[], { x, y, group, kind }: Config) {
         .filter((s) => s.n >= 4 && Number.isFinite(s.r));
       if (byGroup.length > 1)
         summary +=
-          " Within groups, " +
+          " By group: " +
           byGroup
             .slice(0, 4)
-            .map((s) => s.g + " r = " + s.r.toFixed(2) + " (n=" + s.n + ")")
+            .map((s) => s.g + " " + s.r.toFixed(2))
             .join(", ") +
           ".";
     }
@@ -302,9 +316,9 @@ export function describe(rows: Row[], { x, y, group, kind }: Config) {
       summary +
       " " +
       pts.length +
-      " used · " +
+      " rows shown, " +
       (rows.length - pts.length) +
-      " excluded.",
+      " skipped.",
   };
 }
 export function Analysis({
@@ -353,16 +367,16 @@ export function Analysis({
   if (!numbers.length)
     return (
       <article>
-        These records have no usable numeric measure yet. Review missing values
-        and unit labels in Quality.
+        There’s no column of numbers to chart yet. Open Check to see what each
+        column contains.
       </article>
     );
   return (
     <article>
       {!trend && !group && (
         <p className="note">
-          Row-level analysis assumes independent observations. If measurements
-          repeat, choose a grouping field below.
+          If the same person or sample appears in several rows, choose the
+          column that identifies them under “Group rows by”.
         </p>
       )}
       <div className="flex">
@@ -370,16 +384,23 @@ export function Analysis({
           {trend
             ? details.title
             : simulate
-              ? "Bootstrap the mean"
-              : "Predict a measurement"}
+              ? "Estimate an average"
+              : "Predict one column from another"}
         </h2>
         <span className="spacer" />
-        <small>{rows.length} records</small>
+        <small>{rows.length} rows</small>
       </div>
       <fieldset disabled={busy} className="controls">
         {trend ? (
           <Select
-            label="Chart"
+            label="Chart type"
+            names={{
+              Auto: "Choose for me",
+              Scatter: "Dots",
+              "Time series": "Line over time",
+              "Group means": "Average per group",
+              Distribution: "Spread of values",
+            }}
             value={kind}
             list={[
               "Auto",
@@ -393,7 +414,7 @@ export function Analysis({
         ) : (
           !simulate && (
             <Select
-              label="Estimator"
+              label="Method"
               value={method}
               list={["Linear regression", "Random forest"]}
               onChange={(v) => {
@@ -406,26 +427,30 @@ export function Analysis({
         {!simulate &&
           (!trend || !["Group means", "Distribution"].includes(kind)) && (
             <Select
-              label={trend ? "Horizontal" : "Predictor"}
+              label={trend ? "Left to right" : "Use this column"}
               value={x}
               list={meta
                 .filter((c) => c.numeric || (trend && c.date))
                 .map((c) => c.name)}
-              empty="Choose field"
+              empty="Choose a column"
               onChange={(x) => update({ x })}
             />
           )}
         <Select
-          label={trend || simulate ? "Measure" : "Target"}
+          label={
+            trend
+              ? "Bottom to top"
+              : simulate
+                ? "Average of"
+                : "To predict this"
+          }
           value={y}
           list={numbers}
           onChange={(y) => update({ y })}
         />
         {(!trend || kind !== "Distribution") && (
           <Select
-            label={
-              trend ? "Color by" : simulate ? "Resample by" : "Hold out by"
-            }
+            label={trend ? "Color by" : "Group rows by"}
             value={group}
             list={meta.map((c) => c.name)}
             empty={trend ? "None" : "Individual rows"}
@@ -435,7 +460,7 @@ export function Analysis({
         {!trend && (
           <button className="primary" onClick={run}>
             <Play size={15} />
-            {simulate ? "Run 1,000 draws" : "Fit model"}
+            {simulate ? "Estimate" : "Predict"}
           </button>
         )}
       </fieldset>
@@ -451,8 +476,8 @@ export function Analysis({
       {!trend && (
         <p>
           {simulate
-            ? "Resample whole groups with replacement to estimate how the mean varies. The percentile interval relies on independent units. Few groups can make it unreliable."
-            : "Evaluate on the last 20% of distinct groups in input order, rounded up. Compare mean absolute error (MAE) against predicting the training mean. Choose a sample ID or lab to keep related records together. This is exploratory, not a validated forecast."}
+            ? "Your data is only a sample, so its average could have come out differently. Numa redraws the groups 1,000 times to show how much it might move. With only a few groups, treat the answer as rough."
+            : "Numa hides the last fifth of the groups, learns from the rest, then predicts the hidden ones. If it misses by less than simple guessing, the pattern holds up. Use this to explore, not to make decisions about people."}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -460,10 +485,10 @@ export function Analysis({
         <>
           <div className="metrics">
             {[
-              ["Test MAE", fmt(model.mae)],
-              ["Baseline MAE", fmt(model.baseline)],
-              ["Train / test", model.train + " / " + model.test],
-              ["Excluded", model.excluded],
+              ["Average miss", short(model.mae)],
+              ["Miss if only guessing", short(model.baseline)],
+              ["Rows learned / tested", model.train + " / " + model.test],
+              ["Rows skipped", model.excluded],
             ].map(([l, v]) => (
               <div key={l}>
                 <small>{l}</small>
@@ -474,18 +499,20 @@ export function Analysis({
           <Chart
             light={light}
             option={{
-              xAxis: { name: "Observed", type: "value", scale: true },
+              xAxis: { name: "Actual", type: "value", scale: true },
               yAxis: { name: "Predicted", type: "value", scale: true },
               series: [
                 {
                   type: "scatter",
-                  name: "Held-out predictions",
+                  symbol: "rect",
+                  symbolSize: 8,
+                  name: "Predictions",
                   data: model.predictions.map((p) => [p.y, p.predicted]),
                 },
                 {
                   type: "line",
                   symbol: "none",
-                  name: "Perfect fit",
+                  name: "Perfect prediction",
                   lineStyle: { type: "dashed" },
                   data: [
                     Math.min(...model.predictions.map((p) => p.y)),
@@ -496,32 +523,39 @@ export function Analysis({
             }}
           />
           <p>
-            {model.description} ·{" "}
-            {model.mae < model.baseline ? "Lower" : "No lower"} error than
-            baseline on this split.
+            {model.mae < model.baseline
+              ? "Better than guessing. "
+              : "No better than guessing. "}
+            {group &&
+              model.heldOut.length < 4 &&
+              "Numa never saw " +
+                model.heldOut.join(", ") +
+                " while learning. "}
+            The closer the squares sit to the dashed line, the better. Method:{" "}
+            {model.description}
           </p>
         </>
       )}
       {sim && bins && (
         <>
           <h3>
-            95% percentile interval · {fmt(sim.low)} to {fmt(sim.high)}
+            The average is likely between {short(sim.low)} and {short(sim.high)}
           </h3>
           <p>
-            {sim.units} resampling units · {sim.n} observations ·{" "}
-            {rows.length - sim.n} excluded · seed 73
+            95% range, from {sim.units} groups and {sim.n} rows.{" "}
+            {rows.length - sim.n} rows had no number and were skipped.
           </p>
           <Chart
             light={light}
             option={{
               xAxis: {
-                name: "Mean · bin start",
+                name: "Possible average",
                 type: "category",
                 data: bins.labels,
               },
-              yAxis: { name: "Draws", type: "value" },
+              yAxis: { name: "Times it came up", type: "value" },
               series: [
-                { name: "Simulated means", type: "bar", data: bins.values },
+                { name: "Possible averages", type: "bar", data: bins.values },
               ],
             }}
           />
@@ -538,7 +572,7 @@ export function Analysis({
           }
         >
           <Download size={16} />
-          Download analysis
+          Download these results
         </button>
       )}
     </article>

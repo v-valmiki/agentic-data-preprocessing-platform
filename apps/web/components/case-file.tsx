@@ -16,9 +16,9 @@ export function CaseFile({
   const fixed = left.filter((n) => !n).length;
   const average = mean(rows, a1c);
   return (
-    <details className="case" open>
+    <details className="case" data-tour="case" open>
       <summary>
-        Case file: three hospitals, one question
+        Practice study: clean up three hospital files
         <span>
           {fixed} of {problems.length} fixed
         </span>
@@ -26,27 +26,41 @@ export function CaseFile({
       <div>
         <section>
           <p>
-            Does an A1C result mean the same average glucose at every hospital?
-            Three sites measured 28 participants each and sent their files. The
-            question takes a minute to answer. Getting the files to agree is the
-            real work.
+            Three hospitals gave 28 people each the same two blood tests.
+            Glucose is blood sugar. A1C reflects average blood sugar over about
+            three months, so the two should rise together.{" "}
+            {next < 0
+              ? "Now that the files match, they do."
+              : "The files don’t match, so right now the numbers make no sense."}
+          </p>
+          <p className="how">
+            {next < 0 ? (
+              "All five problems are fixed. Every earlier version is still in History."
+            ) : (
+              <>
+                <b>What to do:</b> press Review fix, read the change in the
+                Assistant panel, then press Apply.
+              </>
+            )}
           </p>
           <dl>
             <div>
               <dt>Rows in the table</dt>
               <dd>{rows.length}</dd>
-              <small>84 people took part</small>
+              <small>Should be 84, one per person</small>
             </div>
             <div>
-              <dt>Average A1C right now</dt>
+              <dt>Average A1C</dt>
               <dd data-wrong={average < 3}>{average.toFixed(1)}%</dd>
               <small>
-                {average < 3 ? "Not possible in a person" : "Plausible"}
+                {average < 3
+                  ? "Impossible. Below zero"
+                  : "Believable for this group"}
               </small>
             </div>
           </dl>
           <small>
-            Synthetic data with planted faults, based on{" "}
+            Made-up data with planted mistakes, based on{" "}
             <a
               href="https://doi.org/10.1093/jamia/ocac054"
               target="_blank"
@@ -71,11 +85,7 @@ export function CaseFile({
               <span aria-hidden="true">{left[i] ? "[ ]" : "[x]"}</span>
               <div>
                 <b>{p.title}</b>
-                <small>
-                  {left[i]
-                    ? p.detail
-                    : "Fixed. The earlier version is in History."}
-                </small>
+                {i === next && <small>{p.detail}</small>}
               </div>
               {i === next && (
                 <button className="primary" onClick={() => review(p.step)}>
@@ -88,10 +98,9 @@ export function CaseFile({
             <li>
               <span aria-hidden="true">&gt;</span>
               <div>
-                <b>Now the question can be asked</b>
+                <b>Do the hospitals agree now?</b>
                 <small>
-                  Hide one hospital from the model and see if the others predict
-                  it.
+                  Use two hospitals to predict the third one’s results.
                 </small>
               </div>
               <button className="primary" onClick={test}>

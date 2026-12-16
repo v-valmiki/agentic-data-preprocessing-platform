@@ -124,7 +124,7 @@ Numa is under active development. Use it with non-sensitive data and keep your o
 
 - A batch can hold up to 16 files and 12 MB. A combined table can hold up to 30,000 rows.
 - Work is saved in one browser profile and doesn't sync between devices.
-- The agent has been tested with a small local model, Gemma 4 E4B. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. None of these has been tested with a real account, and neither has Langfuse.
+- The agent has been tested with a small local model, Gemma 4 E4B. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. Visitor sign-in and keys haven't been tested with real accounts. The shared free model and Langfuse have.
 - The request limit applies per server instance, so it doesn't replace a spending limit.
 
 ## License

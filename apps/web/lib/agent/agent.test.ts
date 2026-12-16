@@ -291,6 +291,26 @@ describe("agent with a model", () => {
     expect(agent.waiting!.plan!.steps).toHaveLength(4);
     expect(agent.run!.spans[1].label).toMatch(/sent it back/);
   });
+  it("asks again when the model returns nothing, then says so", async () => {
+    let texts = ["", "The average is 7.5."];
+    vi.stubGlobal("fetch", async (_: string, init?: RequestInit) =>
+      init
+        ? new Response(
+            JSON.stringify({
+              done: { role: "assistant", text: texts.shift() ?? "", calls: [] },
+            }) + "\n",
+          )
+        : Response.json({ ready: true, access: "open", model: "test" }),
+    );
+    const { agent } = workspace(clean());
+    await agent.connect();
+    await agent.send("average?");
+    expect(agent.run!.spans.at(-1)!.text).toBe("The average is 7.5.");
+    texts = [];
+    await agent.send("average?");
+    expect(agent.run!.status).toBe("done");
+    expect(agent.run!.spans.at(-1)!.text).toMatch(/empty answer/);
+  });
   it("shows a failure and stays usable", async () => {
     vi.stubGlobal("fetch", async (_: string, init?: RequestInit) =>
       init

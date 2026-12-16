@@ -100,7 +100,7 @@ Claude doesn't allow other apps to use a Claude subscription login, and ChatGPT 
 
 Configure the web environment from `apps/web/.env.example`. Without `OPENAI_API_KEY` there is no shared model, and the agent uses built-in rules until a visitor connects their own.
 
-For a setup that can't cost anything, use an OpenRouter account with no credit and set `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and `NUMA_MODEL=openrouter/free`. OpenRouter allows 50 free model requests a day, or 1,000 once the account has bought $10 of credit. One request to Numa uses about two to six. When the limit runs out, Numa says so and offers a visitor's own model or built-in rules.
+For a setup that can't cost anything, use an OpenRouter account with no credit and set `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and `NUMA_MODEL=openrouter/free`. OpenRouter allows 50 free model requests a day, or 1,000 once the account has bought $10 of credit. One request to Numa uses about two to eight. When the limit runs out, Numa says so and offers a visitor's own model or built-in rules.
 
 | Setting | Effect |
 | --- | --- |
@@ -114,7 +114,7 @@ For a setup that can't cost anything, use an OpenRouter account with no credit a
 
 With a model connected, the server receives your messages, column names, summaries and a few example rows. The full table stays in the browser. Column names and cell values are treated as untrusted data, and every change still needs approval.
 
-The agent has been tested end to end with a small local model, Gemma 4 E4B, and a stand-in for the Langfuse collector. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. It hasn't been tested with a real account at any provider, a live Langfuse project or Supabase sign-in. The request limit is per server instance. Supabase sign-in authorizes the model only and is independent of local profiles.
+The agent has been tested end to end with a small local model, Gemma 4 E4B, and a stand-in for the Langfuse collector. Visitor keys were tested against stand-ins for OpenAI, Claude and OpenRouter. Visitor sign-in and keys haven't been tested with real accounts, and neither has Supabase sign-in. The shared free model and Langfuse run in production. The request limit is per server instance. Supabase sign-in authorizes the model only and is independent of local profiles.
 
 ## Next delivery milestones
 

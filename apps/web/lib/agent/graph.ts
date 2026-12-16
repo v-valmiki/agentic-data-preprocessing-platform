@@ -432,10 +432,18 @@ export class Agent {
     const signal = this.stopper.signal,
       span = this.open({ node: "think", name: "think", label: "Thinking" });
     try {
-      const reply =
-        this.run!.planner === rulesName
-          ? this.rules(messages)
-          : await this.model(messages, span, thoughts >= limit, signal);
+      const ask = () => this.model(messages, span, thoughts >= limit, signal),
+        empty = (m: AIMessage) => !m.tool_calls?.length && !plain(m).trim();
+      let reply =
+        this.run!.planner === rulesName ? this.rules(messages) : await ask();
+      // Free models sometimes return nothing, so ask once more.
+      if (empty(reply)) reply = await ask();
+      if (empty(reply))
+        reply = new AIMessage(
+          messages.at(-1)?.getType() === "tool"
+            ? "The steps above finished, but the AI model didn’t write an answer. Ask again, or choose another model below."
+            : "The AI model returned an empty answer. Ask again, or choose another model below.",
+        );
       signal.throwIfAborted();
       const text = plain(reply).trim(),
         calls = reply.tool_calls ?? [];
